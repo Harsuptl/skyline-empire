@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f30">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Skyline Empire - a pixel-art idle skyscraper tycoon">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Skyline Empire</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <header id="hud">
+    <div class="row r1">
+      <div class="lvl" id="hudLevel"><span id="lvNum">1</span><i id="xpRing"></i></div>
+      <div class="pill pop" id="hudPop"><img id="icPop" alt=""><b id="popNum">0</b></div>
+      <div class="pill coin" id="hudCoin"><img id="icCoin" alt=""><b id="coinNum">0</b></div>
+      <button class="chip mult" id="hudMult">x1.0</button>
+      <div class="pill gem" id="hudGem"><img id="icGem" alt=""><b id="gemNum">0</b></div>
+      <button class="plusbtn" id="btnGift"><img id="icPlus" alt=""><em id="giftDot"></em></button>
+    </div>
+    <div class="row r2">
+      <div class="pill small" id="hudBuilders"><img id="icHat" alt=""><b id="builderNum">2/2</b></div>
+      <div class="pill small" id="hudPower"><img id="icBolt" alt=""><b id="powerNum">0</b></div>
+      <div class="pill small" id="hudWater"><img id="icDrop" alt=""><b id="waterNum">0</b></div>
+      <span class="grow"></span>
+      <button class="menubtn" id="btnMenu"><img id="icMenu" alt=""></button>
+    </div>
+    <div class="stage" id="stageBar">
+      <div class="stagebox"><b id="stageNum">1/6</b><small>STAGE</small></div>
+      <div class="track"><div class="fill" id="stageFill"></div><span id="stageTxt">0/0</span></div>
+      <div class="reward"><img id="icStageGem" alt=""><small id="stageGem">+3</small></div>
+      <div class="stagetask" id="stageTask"></div>
+    </div>
+  </header>
+
+  <div id="placeBar" class="hidden"><span id="placeTxt"></span><button id="placeCancel">CANCEL</button></div>
+
+  <nav id="nav">
+    <button data-nav="build"><img id="navBuild" alt=""><span>BUILD</span></button>
+    <button data-nav="rooms"><img id="navRooms" alt=""><span>ROOMS</span><em id="roomsBadge" class="badge hidden">0</em></button>
+    <button data-nav="income" class="center"><img id="navIncome" alt=""><span id="incomeLbl">INCOME</span><small id="incomeSub">TAP</small></button>
+    <button data-nav="hq"><img id="navHq" alt=""><span>HQ</span><em id="hqBadge" class="badge hidden">!</em></button>
+    <button data-nav="upgrades"><img id="navUpg" alt=""><span>UPGRADES</span><em id="upgBadge" class="badge hidden">!</em></button>
+  </nav>
+
+  <section id="sheet" class="hidden">
+    <div class="sheet-head"><h2 id="sheetTitle">Build</h2><button id="sheetClose" class="xbtn"><img id="icClose" alt=""></button></div>
+    <div id="sheetTabs"></div>
+    <div id="sheetBody"></div>
+  </section>
+
+  <div id="modalWrap" class="hidden"><div id="modal"></div></div>
+  <div id="toasts"></div>
+
+  <div id="splash"><div class="logo">SKYLINE<br>EMPIRE</div><div class="sub">building your tower...</div></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/art.js"></script>
+<script src="js/view.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
