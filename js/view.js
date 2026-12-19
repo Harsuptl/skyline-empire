@@ -62,7 +62,7 @@
   function nF() { return G.S().floors.length; }
   function roofY() { return -(nF() + 1) * SE.RH; }
   function minCam() { var m = roofY() - hudL - 66; return Math.min(m, maxCam()); }
-  function maxCam() { return 36 - LH + navL * 0; }
+  function maxCam() { return 36 + navL - LH; }
   function clampCam() { camTop = clamp(camTop, minCam(), maxCam()); }
   V.focusTop = function (instant) { var t = minCam(); if (instant) camTop = t; else camTarget = t; };
   V.focusFloor = function (fi) {
@@ -73,7 +73,7 @@
 
   /* ---------- input ---------- */
   function bindInput() {
-    var down = null;
+    var down = null, pendingTap = null;
     canvas.addEventListener('pointerdown', function (e) {
       down = { x: e.clientX, y: e.clientY, t: performance.now(), cam: camTop, moved: false, ly: e.clientY, lt: performance.now() };
       vel = 0; camTarget = null;
@@ -92,9 +92,17 @@
     function end(e) {
       if (!down) return;
       var d = down; down = null;
-      if (!d.moved) { tap(e.clientX, e.clientY); vel = 0; }
+      if (!d.moved) {
+        // handle the tap on the following 'click' event so a dialog opened by this tap
+        // can never receive the same touch as a "ghost click" (e.g. hit Sell by accident)
+        pendingTap = { x: e.clientX, y: e.clientY, t: performance.now() }; vel = 0;
+        setTimeout(function () { if (pendingTap) { var p = pendingTap; pendingTap = null; tap(p.x, p.y); } }, 350);
+      }
       else if (performance.now() - d.lt > 80) vel = 0;
     }
+    canvas.addEventListener('click', function () {
+      if (pendingTap && performance.now() - pendingTap.t < 600) { var p = pendingTap; pendingTap = null; tap(p.x, p.y); }
+    });
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', function () { down = null; });
     canvas.addEventListener('wheel', function (e) { e.preventDefault(); camTop = clamp(camTop + e.deltaY * dpr / K * 0.5, minCam(), maxCam()); camTarget = null; }, { passive: false });
@@ -490,7 +498,7 @@
         drawRoom(r, fi, si, tx + si * SE.RW, fy);
       }
       // floor number tag
-      art.text(ctx, String(fi + 1), tx - 14 < 0 ? tx + 2 : tx - 12, fy + 36, '#4a5290', null);
+      if (!S.floors[fi].slots[0] || S.floors[fi].end > 0) art.text(ctx, String(fi + 1), tx + 3, fy + 33, '#5a62a8', null);
     }
     // dividers
     for (var dv = 1; dv < 3; dv++) R(tx + dv * SE.RW - 1, topScreen, 1, y0 - topScreen - SE.RH, 'rgba(10,12,30,0.55)');
@@ -530,6 +538,15 @@
     if (SE.sky.night > 0.2) { A(0.1 * SE.sky.night); R(0, 0, LW, LH, '#05061a'); A(1); }
   };
 
+  // debug/test helper: where every visible person currently is
+  V.peopleSnapshot = function () {
+    var out = [];
+    G.C().list.forEach(function (r) {
+      var s = pmap.get(r); if (!s) return;
+      s.people.forEach(function (p, i) { out.push({ k: r.fi + ':' + r.si + ':' + i, x: +p.x.toFixed(1), st: p.state, pose: (p.spot && p.spot.pose) || 'stand' }); });
+    });
+    return out;
+  };
   V.popup = function (txt, fi, si, col) {
     popups.push({ x: offX + SE.TX + si * SE.RW + 28, y: -(fi + 2) * SE.RH + 16, vy: -12, txt: txt, life: 1.8, col: col || '#fff' });
   };

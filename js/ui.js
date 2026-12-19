@@ -35,8 +35,13 @@
 
   /* ---------------- toast ---------------- */
   function toast(msg, kind) {
+    var box = $('toasts'), kids = box.children;
+    var inModal = !$('modalWrap').classList.contains('hidden');       // keep toasts off open dialogs
+    box.style.top = inModal ? '112px' : 'auto'; box.style.bottom = inModal ? 'auto' : '150px';
+    for (var i = 0; i < kids.length; i++) if (kids[i].textContent === msg) kids[i].remove();   // no duplicates
+    while (box.children.length >= 3) box.firstChild.remove();                                  // max 3 at once
     var d = document.createElement('div'); d.className = 'toast ' + (kind || ''); d.textContent = msg;
-    $('toasts').appendChild(d); setTimeout(function () { d.remove(); }, 2700);
+    box.appendChild(d); setTimeout(function () { d.remove(); }, 2700);
     if (kind === 'bad') sfx('error');
   }
   UI.toast = toast;
@@ -402,6 +407,7 @@
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (el) {
+      if (Date.now() < ghostUntil) return;
       if (el.classList.contains('off') && el.dataset.act !== 'locked') {
         if (el.dataset.cost) return fail('Not enough coins.');
         if (el.dataset.gem) return fail('Not enough gems.');
@@ -426,7 +432,9 @@
   $('btnMenu').addEventListener('click', function () { sfx('click'); menuModal(); });
 
   /* ---------------- tower taps ---------------- */
+  var ghostUntil = 0;
   SE.on('tapRoom', function (p) {
+    ghostUntil = Date.now() + 300;
     var st = S(), f = st.floors[p.fi], r = f.slots[p.si];
     if (sheetName && sheetName !== 'build') closeSheet();
     if (f.end > 0) { floorBuildingModal(p.fi); return; }

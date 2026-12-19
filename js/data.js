@@ -83,8 +83,9 @@ window.SE = window.SE || {};
     if (n < 1000) return String(Math.max(0, n));
     var i = 0, v = n;
     while (v >= 1000 && i < UNITS.length - 1) { v /= 1000; i++; }
-    var d = v < 10 ? 2 : v < 100 ? 1 : 0;
-    return v.toFixed(d) + UNITS[i];
+    var d = v < 10 ? 2 : v < 100 ? 1 : 0, s = v.toFixed(d);
+    if (parseFloat(s) >= 1000 && i < UNITS.length - 1) { v /= 1000; i++; s = v.toFixed(2); }   // 999.99M -> 1.00B, never "1000M"
+    return s + UNITS[i];
   };
   SE.fmtTime = function (sec) {
     sec = Math.max(0, Math.ceil(sec));

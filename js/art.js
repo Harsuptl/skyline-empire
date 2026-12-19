@@ -23,7 +23,7 @@
     's': '111100111001111', 'S': '111100111001111', 'x': '000101010101000', 'L': '100100100100111',
     'v': '000101101101010', '!': '010010010000010', ':': '000010000010000', '%': '101001010100101',
     'm': '000111111101101', 'h': '100100110101101', 'H': '101101111101101', 'D': '110101101101110',
-    'p': '000110101110100', 'c': '000011100100011', 'o': '000010101101010', 'N': '101111111111101',
+    'p': '000110101110100', 'c': '000011100100011', 'o': '000010101101010', 'N': '111101101101101',
     'F': '111100110100100', '-': '000000111000000', ' ': '000000000000000', 'e': '011101111100011',
     'r': '000110100100100', 'd': '001001011101011', 'n': '000110101101101', 'u': '000101101101011',
     'g': '011101011001110', 'b': '100100110101110', 'l': '110010010010111', 'y': '101101011001110',
@@ -326,6 +326,8 @@
     R(6, 8, 26, 31, '#7fb8e0'); R(6, 8, 26, 3, '#a8d4f0'); R(8, 11, 22, 26, '#4a8ac0');
     var lvl = 14 + Math.floor(Math.sin(T * 1.5) * 1.5); R(8, lvl, 22, 37 - lvl + 0, '#2a62c4'); R(8, lvl, 22, 1, '#8fd0ff');
     R(10, 11, 2, 25, 'rgba(255,255,255,0.3)');
+    R(6, 5, 26, 3, '#a8d4f0'); R(10, 2, 18, 3, '#7fb8e0'); R(6, 38, 3, 2, '#556a80'); R(29, 38, 3, 2, '#556a80');
+    art.text(c, 'H2O', ox + 13, oy + 24, '#ffffff', '#14349a');
     for (var i = 0; i < 3; i++) { var by = 36 - ((T * 8 + i * 9) % 20); R(14 + i * 6, by, 1, 1, '#d8f0ff'); }
     R(34, 28, 2, 12, '#9aa3b8'); R(34, 28, 14, 2, '#9aa3b8'); R(46, 28, 2, 6, '#9aa3b8');
     R(40, 22, 7, 5, '#d33'); R(42, 20, 3, 2, '#d33'); R(43, 16, 1, 4, '#888');
@@ -421,14 +423,14 @@
     burger: ['...kkkkk...', '..koooYook.', '.kooYooooYk', 'kkkkkkkkkkk', 'kgGgGgGgGgk', 'kkkkkkkkkkk', 'knnnnnnnnnk', 'kkkkkkkkkkk', '.kooooooook', '..kkkkkkk..'],
     plant: ['..kgk.kgk.', '.kgGgkgGgk', '.kgGgggGgk', '..kgGgGgk.', '...kgGgk..', '...kkmkk..', '..kmmmmmk.', '..kmnnnmk.', '...kmmmk..', '....kkk...'],
     grid: ['kkkk.kkkk', 'kbbk.kggk', 'kbbk.kggk', 'kkkk.kkkk', '.........', 'kkkk.kkkk', 'kook.kppk', 'kook.kppk', 'kkkk.kkkk'],
-    star: ['....kk....', '....kyk...', '...kyYk...', 'kkkkyYykkk', 'kyyyyyYYYk', '.kyyyyYYk.', '..kyyYYk..', '..kyYYYk..', '.kyYkkYYk.', '.kkk..kkk.'],
+    star: ['....kk....', '...kyyk...', '...kyYk...', 'kkkkyYkkkk', 'kyyyyyYYYk', '.kyyyyYYk.', '..kyyYYk..', '..kyYkYYk.', '.kyYk..kYk', '.kkk....kk'],
     people: ['..kkk..kkk.', '.kbbbk.kppk', '.kbbbk.kppk', '..kkk..kkk.', '.kBBBkkkPPk', 'kBBBBBkPPPk', 'kBBBBBkPPPk', 'kkkkkkkkkkk'],
-    coin: ['..kkkkk..', '.kyyyyyk.', 'kyywyyyYk', 'kyyyYYyYk', 'kyyYyyyYk', 'kyyyYYyYk', 'kyyyyyYYk', '.kyYYYYk.', '..kkkkk..'],
-    gem: ['..kkkkkk..', '.kgwggggGk', 'kgwgggggGGk', 'kgggggggGGk', '.kgggggGGk.', '..kgggGGk..', '...kgGGk...', '....kkk....'],
+    coin: ['..kkkkk..', '.kyyyyyk.', 'kywyyyyYk', 'kyyyYYyYk', 'kyyyYyyYk', 'kyyyYYyYk', 'kyyyyyyYk', '.kyYYYYk.', '..kkkkk..'],
+    gem: ['..kkkkkk..', '.kwgggggGk', 'kgwggggGGk', 'kggggggGGk', '.kggggGGk.', '..kggGGk..', '...kGGk...', '....kk....'],
     hat: ['...kkkk...', '..koooook.', '.koowooook', 'kooooooook', 'kYYYYYYYYk', 'kkkkkkkkkk'],
     bolt: ['....kkk', '...kyyk', '..kyyk.', '.kyyyyk', '..kyyyk', '...kyk.', '..kyk..', '..kk...'],
     drop: ['...kk...', '...kbk..', '..kbbk..', '.kbwbbk.', '.kbwbbk.', 'kbbbbBBk', 'kbbbBBBk', '.kbBBBk.', '..kkkk..'],
-    plus: ['kkkkkkk', 'kwwwwwk', 'kwkkkwk'],
+    plus: ['..kkk..', '..kwk..', 'kkkwkkk', 'kwwwwwk', 'kkkwkkk', '..kwk..', '..kkk..'],
     menu: ['kkkkkkkk', 'kwwwwwwk', 'kkkkkkkk', '........', 'kkkkkkkk', 'kwwwwwwk', 'kkkkkkkk', '........', 'kkkkkkkk', 'kwwwwwwk', 'kkkkkkkk'],
     hammer: ['..kkkkk...', '.ksssssk..', '.kSSSSSk..', '..kkkkSk..', '.....kmk..', '.....kmk..', '.....kmk..', '.....kmk..', '.....kmk..', '.....kkk..'],
     door: ['.kkkkkkk.', 'ksssssssk', 'ksSSSSSsk', 'ksSsssSsk', 'ksSsssSsk', 'ksSsssSsk', 'ksSsswSsk', 'ksSsssSsk', 'ksSsssSsk', 'kkkkkkkkk'],
