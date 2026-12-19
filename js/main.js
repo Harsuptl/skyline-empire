@@ -5,6 +5,8 @@
   G.load();
   V.init(document.getElementById('game'));
   UI.init();
+  if (SE.analytics) SE.analytics.init();
+  if (G.recovered) setTimeout(function () { UI.toast('Your save was restored from a backup', 'good'); }, 1200);
 
   var lastT = performance.now(), hudT = 0, saveT = 0;
   function frame(now) {

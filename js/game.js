@@ -29,16 +29,27 @@
     return s;
   }
 
+  // Save safety: same key as before (old saves keep working), plus a rolling backup
+  // and a stash for unreadable data so a bad save is never silently overwritten.
+  function parseSave(raw) {
+    if (!raw) return null;
+    try { var p = JSON.parse(raw); if (p && p.floors && p.floors.length) return p; } catch (e) { }
+    return null;
+  }
+  var lastBak = 0;
+  G.recovered = false;
   G.load = function () {
-    var raw = null;
+    var raw = null, p = null;
     try { raw = localStorage.getItem(SE.SAVE_KEY); } catch (e) { }
     S = null;
-    if (raw) {
-      try {
-        var p = JSON.parse(raw);
-        if (p && p.floors && p.floors.length) { S = Object.assign(newState(), p); }
-      } catch (e) { S = null; }
+    p = parseSave(raw);
+    if (!p && raw) {
+      // main save exists but is unreadable: keep a copy of it, then try the backup
+      try { localStorage.setItem(SE.SAVE_KEY + '.corrupt', raw); } catch (e) { }
+      try { p = parseSave(localStorage.getItem(SE.SAVE_KEY + '.bak')); } catch (e) { }
+      if (p) G.recovered = true;
     }
+    if (p) S = Object.assign(newState(), p);
     if (!S) S = newState();
     S.stats = Object.assign({ built: 0, upgrades: 0, earned: 0, floorsBuilt: 0, peakPop: 0 }, S.stats);
     rollDaily();
@@ -48,10 +59,17 @@
   G.save = function () {
     if (!S) return;
     S.lastSave = Date.now();
-    try { localStorage.setItem(SE.SAVE_KEY, JSON.stringify(S)); } catch (e) { }
+    try {
+      var prev = localStorage.getItem(SE.SAVE_KEY);
+      localStorage.setItem(SE.SAVE_KEY, JSON.stringify(S));
+      if (prev && S.lastSave - lastBak > 60000 && parseSave(prev)) {
+        lastBak = S.lastSave;
+        localStorage.setItem(SE.SAVE_KEY + '.bak', prev);
+      }
+    } catch (e) { }
   };
   G.reset = function () {
-    try { localStorage.removeItem(SE.SAVE_KEY); } catch (e) { }
+    try { localStorage.removeItem(SE.SAVE_KEY); localStorage.removeItem(SE.SAVE_KEY + '.bak'); } catch (e) { }
     S = newState(); calcAll(); SE.emit('reset');
   };
 

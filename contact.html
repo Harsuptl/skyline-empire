@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0f30">
+<title>Contact | Skyline Empire</title>
+<meta name="description" content="Contact the Skyline Empire developer: send feedback, report a bug or ask a question about the game.">
+<link rel="canonical" href="https://skyline-empire.netlify.app/contact.html">
+<link rel="icon" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skyline Empire">
+<meta property="og:title" content="Contact | Skyline Empire">
+<meta property="og:description" content="Contact the Skyline Empire developer: send feedback, report a bug or ask a question about the game.">
+<meta property="og:url" content="https://skyline-empire.netlify.app/contact.html">
+<meta property="og:image" content="https://skyline-empire.netlify.app/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="index.html">SKYLINE <b>EMPIRE</b></a><a class="play" href="index.html">PLAY</a></header>
+<main>
+<h1>Contact</h1>
+<p class="lead">Found a bug, have an idea, or just want to say hi? Send a message below.</p>
+<form name="contact" method="POST" action="contact-thanks.html" data-netlify="true" netlify-honeypot="bot-field">
+<input type="hidden" name="form-name" value="contact">
+<p class="hp"><label>Do not fill this out <input name="bot-field"></label></p>
+<label for="name">Your name</label><input id="name" name="name" autocomplete="name" required>
+<label for="email">Email (so we can reply)</label><input id="email" type="email" name="email" autocomplete="email">
+<label for="topic">Topic</label>
+<select id="topic" name="topic"><option>Bug report</option><option>Feature idea</option><option>Question</option><option>Other</option></select>
+<label for="msg">Message</label><textarea id="msg" name="message" rows="6" required></textarea>
+<button class="send" type="submit">Send message</button>
+</form>
+<div class="card small">For bug reports, please say what phone and browser you use and what you were doing. We read every message, but replies can take a few days. See our <a href="privacy.html">Privacy Policy</a> for how messages are handled.</div>
+</main>
+<nav class="foot"><a href="index.html">Play</a><a href="about.html">About</a><a href="how-to-play.html">How to Play</a><a href="privacy.html">Privacy Policy</a><a href="contact.html">Contact</a></nav>
+<p class="small">&copy; 2026 Skyline Empire. Free to play in your browser.</p>
+</div>
+</body>
+</html>

@@ -176,3 +176,5 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
   #nav { gap: 3px; padding-left: 4px; padding-right: 4px; } #nav button { font-size: 9px; } #nav button.center { font-size: 11px; }
   .sheet-head h2 { font-size: 24px; } .card h3 { font-size: 14px; } .gbtn { font-size: 16px; }
 }
+
+.legal{font-size:12px;margin-top:12px}.legal a{color:#7fd0ff;text-decoration:underline}

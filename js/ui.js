@@ -357,8 +357,12 @@
     modal('<h2>Settings</h2><div class="btns">' +
       '<button class="gbtn blue" data-act="toggleSound">Sound: ' + (st.sound ? 'ON' : 'OFF') + '</button>' +
       '<button class="gbtn" data-act="saveNow">Save now</button>' +
+      (SE.analytics && SE.analytics.configured() ? '<button class="gbtn blue" data-act="toggleStats">Anonymous stats: ' + (SE.analytics.enabled() ? 'ON' : 'OFF') + '</button>' : '') +
       '<button class="gbtn red" data-act="resetAsk">Reset game</button>' +
       '<button class="gbtn blue small" data-act="closeModal">Close</button></div>' +
+      '<p class="legal">' +
+      '<a href="about.html" target="_blank" rel="noopener">About</a> \u00b7 <a href="how-to-play.html" target="_blank" rel="noopener">How to Play</a> \u00b7 ' +
+      '<a href="privacy.html" target="_blank" rel="noopener">Privacy</a> \u00b7 <a href="contact.html" target="_blank" rel="noopener">Contact</a></p>' +
       '<p style="font-size:11px;margin-top:10px">Skyline Empire v1.0 \u2014 your progress saves automatically on this device.<br>Tip: use your browser menu \u2192 "Add to Home screen" to install.</p>');
   }
   function confirmReset() {
@@ -399,6 +403,7 @@
       if (S().gems < 2) return fail('Not enough gems.');
       S().gems -= 2; G.addCoins(+el.dataset.amt); toast('Doubled!', 'good'); closeModal();
     },
+    toggleStats: function () { SE.analytics.setEnabled(!SE.analytics.enabled()); menuModal(); },
     toggleSound: function () { G.setSound(!S().sound); menuModal(); },
     saveNow: function () { G.save(); toast('Saved!', 'good'); },
     resetAsk: confirmReset,
