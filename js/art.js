@@ -408,6 +408,11 @@
     if (fl(6, 0)) { P(30 + (Math.floor(T * 7) % 7), 36 - h, '#fff6a8'); P(28 + (Math.floor(T * 5) % 9), 35 - h, '#ffb347'); }
     // progress bar
     R(8, 41, 40, 2, '#111428'); R(8, 41, Math.max(1, Math.floor(40 * frac)), 2, '#4ed48a');
+    // flashing beacon + swinging crane hook with a brick bundle
+    R(50, 1, 3, 2, fl(2) ? '#ff9b3d' : '#7a3b00'); if (fl(2)) glow(46, 0, 11, 6, '#ff9b3d', 0.25);
+    var hx = 14 + Math.round(Math.sin(T * 1.2) * 4); R(hx + 8, 6, 1, 8 + Math.round((Math.sin(T * 0.9) + 1) * 3), '#222'); R(hx + 6, 14 + Math.round((Math.sin(T * 0.9) + 1) * 3), 5, 3, '#a8553a');
+    // window openings appear as the wall goes up
+    for (var wq = 0; wq < 3; wq++) if (h > 12 + wq * 6) R(14 + wq * 12, 38 - h + 5, 6, 5, '#14183a');
     // hazard sign
     R(22, 14, 12, 7, '#ffd23f'); R(22, 14, 12, 1, '#222'); R(22, 20, 12, 1, '#222'); for (var z = 0; z < 6; z++) R(23 + z * 2, 15, 1, 5, '#222');
   };
@@ -443,6 +448,10 @@
     x: ['kk....kk', 'kwk..kwk', '.kwkkwk.', '..kwwk..', '..kwwk..', '.kwkkwk.', 'kwk..kwk', 'kk....kk'],
     moon: ['..kkkk..', '.kyyyk..', 'kyyyk...', 'kyyyk...', 'kyyyk...', 'kyyyyk.k', '.kyyyyyk', '..kkkkk.'],
     warn: ['....kk....', '...kyyk...', '..kykkyk..', '..kykkyk..', '.kyykkyyk.', '.kyyyyyyk.', 'kyyykkyyyk', 'kkkkkkkkkk'],
+    car: ['..kkkkk...', '.kbbwwbk..', 'kbbbbbbbbk', 'kbbbbbbbbk', 'kkddkkddkk', '..kk..kk..'],
+    box: ['kkkkkkkkkk', 'kooooYoook', 'kooooYoook', 'kkkkkkkkkk', 'kmmmmYmmmk', 'kmmmmYmmmk', 'kkkkkkkkkk'],
+    cart: ['k.........', 'kk........', '.kkkkkkkk.', '.kyyyyyyYk', '.kyyyyyyYk', '..kYYYYYk.', '...ss.ss..', '...ss.ss..'],
+    train: ['.kkkkkkkk.', 'ksssssssSk', 'kbbsbbsbbk', 'kbbsbbsbbk', 'ksssssssSk', 'kyysssssyk', '.kkkkkkkk.', '.kk....kk.'],
     gift: ['.kk..kk.', 'kryrkyrk', '.kkyykk.', 'kkkkyykk', 'krrryrrk', 'krrryrrk', 'krrryrrk', 'kkkkkkkk']
   };
   var iconCache = {};

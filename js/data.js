@@ -66,6 +66,23 @@ window.SE = window.SE || {};
     shops: { name: 'Shop Row', cost: 30000, time: 180, max: 5, upMul: 1.9, income: 2400,
              desc: 'A street of small shops. Earns coins from your residents and workers.' }
   };
+
+  // ---- underground levels (below the tower, one after another: dig first, then fit out) ----
+  // each level is a full-width chamber under the tower. world y: ground = 0, road ends at 34, then 5 levels of 46px.
+  SE.UG_TOP = 34; SE.UG_H = 46;
+  SE.UG_ORDER = ['B1', 'B2', 'B3', 'B4', 'B5'];
+  SE.UG = {
+    B1: { id: 'B1', n: 1, name: 'Basement Parking', short: 'PARKING', icon: 'car', unlock: 6, dig: 12000, cost: 36000, time: 150, max: 5, upMul: 1.9,
+          income: 2600, minUp: 25, rate: 0.004, desc: 'Residents and visitors pay to park. More levels mean more bays, chargers and a valet.' },
+    B2: { id: 'B2', n: 2, name: 'Storage & Warehouse', short: 'STORAGE', icon: 'box', unlock: 8, dig: 20000, cost: 70000, time: 200, max: 5, upMul: 1.9,
+          income: 4200, minUp: 40, rate: 0.004, hours: 1, offBonus: 0.02, desc: 'Rents out storage space. Also stockpiles goods: +1h offline cap and +2% offline rate per level.' },
+    B3: { id: 'B3', n: 3, name: 'Underground Mall', short: 'MALL', icon: 'cart', unlock: 10, dig: 40000, cost: 160000, time: 260, max: 5, upMul: 1.9,
+          income: 9500, minUp: 90, rate: 0.004, desc: 'A bright shopping street under your tower. Shops open as you upgrade it.' },
+    B4: { id: 'B4', n: 4, name: 'Utilities & Power', short: 'POWER', icon: 'bolt', unlock: 12, dig: 65000, cost: 240000, time: 280, max: 5, upMul: 1.9,
+          income: 0, minUp: 120, rate: 0.004, supP: 30, supW: 30, cut: 0.08, desc: 'Turbines and water tanks: +30 power and +30 water per level, and -8% upkeep on the other underground levels.' },
+    B5: { id: 'B5', n: 5, name: 'Metro Station', short: 'METRO', icon: 'train', unlock: 14, dig: 90000, cost: 360000, time: 320, max: 5, upMul: 1.9,
+          income: 16000, minUp: 200, rate: 0.004, link: 0.04, ticket: 12, desc: 'Trains bring passengers to your city. Ticket income, plus +4% on Shop Row and the Mall per level.' }
+  };
   SE.lv = function (base, lv, k) { return Math.round(base * (1 + k * (lv - 1))); };
   SE.incomeAt = function (t, lv) { return t.income * Math.pow(1.6, lv - 1); };
 

@@ -10,3 +10,8 @@ then open http://localhost:8123
 - Autosaves to localStorage; offline earnings up to 3h (8h with an accountant).
 - All art is original and drawn in code.
 - GitHub Pages on a private repo needs a paid plan; repo visibility is left unchanged.
+
+## City expansion and underground (Phases 1-2)
+- Sideways city: East Lot (City Park, unlocks Lv 3) and West Lot (Shop Row, unlocks Lv 5).
+- Underground, dug from the top down under the tower: B1 Parking (Lv 6), B2 Storage (Lv 8), B3 Mall (Lv 10), B4 Utilities (Lv 12), B5 Metro (Lv 14). Each level: dig, fit out, upgrade to Lv 5, pay upkeep.
+- Code: `js/city.js`, `js/underground.js` (economy), `js/cityart.js`, `js/ugart.js` (art). Saves stay compatible: new data lives in `city` and `ug` keys that old saves simply lack.

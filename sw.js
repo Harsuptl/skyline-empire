@@ -1,9 +1,9 @@
 /* Skyline Empire service worker.
    Network-first for the game's own files (so players get updates), with the cache as an offline fallback.
    Bump CACHE whenever the file list changes. */
-const CACHE = 'skyline-empire-v3';
+const CACHE = 'skyline-empire-v4';
 const FILES = ['./', 'index.html', 'manifest.json', 'css/style.css', 'css/pages.css',
-  'js/config.js', 'js/data.js', 'js/game.js', 'js/city.js', 'js/art.js', 'js/cityart.js', 'js/view.js', 'js/ui.js', 'js/analytics.js', 'js/main.js',
+  'js/config.js', 'js/data.js', 'js/game.js', 'js/city.js', 'js/underground.js', 'js/art.js', 'js/cityart.js', 'js/ugart.js', 'js/view.js', 'js/ui.js', 'js/analytics.js', 'js/main.js',
   'about.html', 'how-to-play.html', 'privacy.html', 'contact.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

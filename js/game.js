@@ -22,6 +22,7 @@
       stage: { i: 0, base: { built: 0, upgrades: 0, earned: 0, floorsBuilt: 0 } },
       daily: { date: '', built: 0, upgrades: 0, earned: 0, claimed: [false, false, false], goalEarn: 5000 },
       city: { plots: {} },
+      ug: { lv: {} },
       ach: {}, lastSave: Date.now(), lastGift: '', sound: true, startedAt: Date.now()
     };
     for (var i = 0; i < SE.START_FLOORS; i++) s.floors.push({ slots: [null, null, null], end: 0, total: 0 });
@@ -287,6 +288,7 @@
       if (T.supP) c.supP += SE.lv(T.supP, r.lv, 0.3);
       if (T.supW) c.supW += SE.lv(T.supW, r.lv, 0.3);
     });
+    if (SE.ug) SE.ug.supply(c);   // underground utilities add power and water
     c.list.forEach(function (r) {
       var T = SE.TYPES[r.t];
       r.working = false; r.reason = ''; r.inc = 0; r.dp = 0; r.dw = 0;
@@ -329,6 +331,8 @@
       r.inc = v; c.total += v; c.byCat[T.mgr] += v;
     });
     if (SE.city) SE.city.income(c, S);   // shop row income + park upkeep figure
+    c.ugInc = {}; c.ugUpkeep = {}; c.ugTotal = 0; c.ugUpkeepTotal = 0;
+    if (SE.ug) SE.ug.income(c, S);       // underground levels: parking, storage, mall, metro + upkeep
     // accountant's notes
     if (c.bad > 0) c.notes.push({ bad: true, text: 'Rooms not working: ' + c.bad + ' \u2014 tap the warning signs' });
     if (c.pop > 0 && c.foodRatio < 1) c.notes.push({ text: 'Food for people: ' + Math.floor(c.foodRatio * 100) + '% - build a cafe' });
@@ -352,6 +356,7 @@
     });
     if (S.boostEnd && S.boostEnd <= now && C.boost > 1) changed = true;
     if (SE.city && SE.city.tick(S, C, dt, now)) changed = true;
+    if (SE.ug && SE.ug.tick(S, C, dt, now)) changed = true;
     if (changed) { calcAll(); SE.emit('sfx', 'done'); }
     var inc = C.total / 60 * dt;
     S.coins += inc; S.stats.earned += inc; S.daily.earned += inc;
@@ -372,12 +377,13 @@
       f.slots.forEach(function (r) { if (r && r.end > 0 && r.end <= now) r.end = 0; });
     });
     if (SE.city) before += SE.city.finishOffline(S, now);
+    if (SE.ug) before += SE.ug.finishOffline(S, now);
     calcAll();
-    var cap = (3 + (S.acct ? 5 : 0)) * 3600;
+    var cap = (3 + (S.acct ? 5 : 0) + (SE.ug ? SE.ug.extraHours() : 0)) * 3600;
     var eff = Math.min(away, cap);
-    var rate = 0.10 + 0.05 * (S.upg.offline || 0);
+    var rate = 0.10 + 0.05 * (S.upg.offline || 0) + (SE.ug ? SE.ug.offlineBonus() : 0);
     var amount = (C.total / (C.boost || 1)) * (eff / 60) * rate;
-    var upkeep = SE.city ? SE.city.offlineUpkeep(C, eff, rate) : 0;   // park upkeep while away (same % as income)
+    var upkeep = (SE.city ? SE.city.offlineUpkeep(C, eff, rate) : 0) + (SE.ug ? SE.ug.offlineUpkeep(C, eff, rate) : 0);   // park upkeep while away (same % as income)
     amount = Math.max(0, amount - upkeep);
     S.coins += amount; S.stats.earned += amount;
     S.lastSave = now;

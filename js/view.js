@@ -64,12 +64,17 @@
   function minCam() { var m = roofY() - hudL - 66; return Math.min(m, maxCam()); }
   // when looking at the lots to the side, let the ground rise up the screen so the lot gets more room
   function lotFrac() { return clamp((Math.abs(camX) - 40) / 100, 0, 1); }
-  function maxCam() { return 36 + navL - LH + Math.round(LH * 0.16 * lotFrac()); }
+  function ugExtra() { return SE.UG_TOP + SE.UG_ORDER.length * SE.UG_H + 14 - 36; }   // how far the camera may dive below the street
+  function maxCam() { return 36 + navL - LH + Math.round(LH * 0.16 * lotFrac()) + ugExtra(); }
   var CAMX = 186;   // how far the camera may pan left / right (world px)
   function clampCam() { camTop = clamp(camTop, minCam(), maxCam()); camX = clamp(camX, -CAMX, CAMX); }
   // pan sideways to a plot (-1 west lot, 1 east lot, 0 = the tower)
   V.panTo = function (wx) { camXTarget = clamp(wx, -CAMX, CAMX); };
   V.focusGround = function () { camTarget = 36 + navL - LH; };
+  V.focusUG = function (id) {
+    var i = SE.UG_ORDER.indexOf(id), cy = SE.UG_TOP + i * SE.UG_H + SE.UG_H / 2;
+    camTarget = clamp(cy - (hudL + LH - navL) / 2, minCam(), maxCam()); V.panTo(0);
+  };
   V.focusPlot = function (id) { camTarget = 36 + navL - LH + Math.round(LH * 0.16); V.panTo(SE.PLOTS[id].x < 0 ? -CAMX : (SE.PLOTS[id].x > 180 ? CAMX : 0)); };
   V.focusTop = function (instant) { var t = minCam(); if (instant) camTop = t; else camTarget = t; };
   V.focusFloor = function (fi) {
@@ -132,6 +137,8 @@
       SE.emit('sfx', 'coin'); bonus = null; bonusT = 50 + Math.random() * 50; return;
     }
     var wx = lx - offX - SE.TX, wy = ly + camTop;
+    var dn = navHit(lx, ly); if (dn) { dn(); return; }
+    if (wy >= SE.UG_TOP && wy < SE.UG_TOP + SE.UG_ORDER.length * SE.UG_H && wx >= -3 && wx < SE.RW * 3 + 3) { SE.emit('tapUG', { id: SE.UG_ORDER[Math.floor((wy - SE.UG_TOP) / SE.UG_H)] }); return; }
     // edge arrows (go to the neighbouring lots) and the lots themselves
     var ar = arrowHit(lx, ly); if (ar) { V.panTo(ar); return; }
     if (wy > -62 && wy < 8) {
@@ -220,7 +227,7 @@
     var dusk = Math.max(0, 1 - Math.abs(day - 0.42) / 0.3) * 0.75;
     var top = mix(mix(NT, DT, day), UT, dusk), bot = mix(mix(NB, DB, day), UB, dusk);
     var w = mix(NW, DW, day), w2 = mix(NW2, DW2, day);
-    SE.sky.top = top; SE.sky.bot = bot; SE.sky.win = css(w); SE.sky.win2 = css(w2); SE.sky.day = day; SE.sky.night = 1 - day; SE.sky.stars = 1 - day; SE.sky.dusk = dusk;
+    SE.sky.top = top; SE.sky.bot = bot; SE.sky.win = css(w); SE.sky.win2 = css(w2); SE.sky.day = day; SE.sky.night = 1 - day; SE.sky.stars = 1 - day; SE.sky.dusk = dusk; SE.sky.ph = ph;
   }
   function drawSky() {
     var s = SE.sky, bands = 28;
@@ -239,17 +246,24 @@
       }
       ctx.globalAlpha = 1;
     }
-    // moon / sun
-    var mx = LW - 38, my = hudL + 18;
-    if (s.stars > 0.3) {
+    // sun and moon travel across the sky; the horizon glows orange at dawn and dusk
+    var ph = s.ph || 0, hy = LH - 40 - Math.max(0, camTop * 0.0);
+    if (s.dusk > 0.05) {
+      for (var gb = 0; gb < 10; gb++) { ctx.globalAlpha = s.dusk * 0.30 * (1 - gb / 10); ctx.fillStyle = '#ff9a5c'; ctx.fillRect(0, -Math.round(camTop) - (gb + 1) * 9 - 30, LW, 9); }
+      ctx.globalAlpha = 1;
+    }
+    var isDay = ph < 0.5, f = isDay ? ph / 0.5 : (ph - 0.5) / 0.5;
+    var mx = Math.round(LW * (0.08 + 0.84 * f)), my = Math.round(hudL + 14 + (1 - Math.sin(f * Math.PI)) * 46 - camTop * 0.04);
+    if (!isDay && s.stars > 0.15) {
       ctx.globalAlpha = Math.min(1, s.stars);
       R(mx - 5, my - 7, 11, 1, '#fff6c8'); R(mx - 7, my - 6, 15, 12, '#fff6c8'); R(mx - 5, my + 6, 11, 1, '#fff6c8');
       R(mx + 1, my - 3, 3, 3, '#e6dca4'); R(mx - 4, my + 1, 2, 2, '#e6dca4');
       ctx.globalAlpha = 0.15; R(mx - 11, my - 10, 23, 20, '#fff6c8'); ctx.globalAlpha = 1;
-    } else if (s.day > 0.4) {
-      ctx.globalAlpha = Math.min(1, (s.day - 0.4) * 3);
-      R(mx - 6, my - 7, 13, 14, '#fff3a0'); R(mx - 8, my - 5, 17, 10, '#fff3a0'); R(mx - 4, my - 3, 9, 6, '#fffbd0');
-      ctx.globalAlpha = 1;
+    } else if (isDay && s.day > 0.1) {
+      var warm = s.dusk > 0.2 ? '#ffb070' : '#fff3a0';
+      ctx.globalAlpha = Math.min(1, (s.day - 0.1) * 3);
+      R(mx - 6, my - 7, 13, 14, warm); R(mx - 8, my - 5, 17, 10, warm); R(mx - 4, my - 3, 9, 6, s.dusk > 0.2 ? '#ffd9a8' : '#fffbd0');
+      ctx.globalAlpha = 0.16; R(mx - 12, my - 11, 25, 22, warm); ctx.globalAlpha = 1;
     }
     // clouds
     var cc = mix(mix([60, 70, 130], [255, 255, 255], s.day), [255, 190, 150], s.dusk * 0.6);
@@ -362,6 +376,10 @@
       art.person(ctx, x + p.x, fy, p.look, tsec, p.dir, pose);
     }
     art.roomFront(ctx, T, x, y, tsec, lv);
+    // depth: soft shadows in the corners, warm glow at night
+    A(0.2); R(x + 1, y + 4, 2, 36, '#000'); R(x + 53, y + 4, 2, 36, '#000'); R(x + 1, y + 4, 54, 2, '#000');
+    A(0.1); R(x + 3, y + 4, 2, 36, '#000'); R(x + 51, y + 4, 2, 36, '#000'); R(x + 1, y + 6, 54, 2, '#000'); A(1);
+    if (r.working && SE.sky.night > 0.25) { A(0.07 * SE.sky.night); R(x + 1, y + 4, 54, 36, '#ffd890'); A(1); }
     if (!r.working) {
       A(0.58); R(x + 1, y + 3, 54, 37, '#0a0c1e'); A(1);
       var by = Math.floor(Math.abs(Math.sin(tsec * 4)) * 3);
@@ -527,9 +545,15 @@
   SE.on('upgraded', function (r) { V.burst(SE.TX + r.si * SE.RW + 28, -(r.fi + 2) * SE.RH + 22, 'upgrade'); });
   SE.on('placed', function (p) { V.burst(SE.TX + p.si * SE.RW + 28, -(p.fi + 2) * SE.RH + 36, 'dust'); });
   SE.on('done', function (d) {
-    if (d.city) { var pd = SE.PLOTS[d.city]; V.burst(pd.x + pd.w / 2, -14, 'done'); }
+    if (d.ug) { V.burst(SE.TX + 84, SE.UG_TOP + SE.UG_ORDER.indexOf(d.ug) * SE.UG_H + 24, 'done'); }
+    else if (d.city) { var pd = SE.PLOTS[d.city]; V.burst(pd.x + pd.w / 2, -14, 'done'); }
     else if (d.floor) { V.burst(SE.TX + 84, -(d.fi + 2) * SE.RH + 22, 'done'); }
     else V.burst(SE.TX + d.si * SE.RW + 28, -(d.fi + 2) * SE.RH + 22, 'done');
+  });
+  SE.on('ug', function (e) {
+    var i = SE.UG_ORDER.indexOf(e.id), cy = SE.UG_TOP + i * SE.UG_H + 24;
+    if (e.what === 'dig') { SE.ugArt.trigger(e.id); V.burst(SE.TX + 84, cy, 'dust'); V.burst(SE.TX + 40, cy + 6, 'dust'); V.burst(SE.TX + 130, cy + 6, 'dust'); }
+    else V.burst(SE.TX + 84, cy, e.what === 'upgrade' ? 'upgrade' : 'dust');
   });
   SE.on('city', function (e) { var pd = SE.PLOTS[e.id]; V.burst(pd.x + pd.w / 2, -16, e.what === 'upgrade' ? 'upgrade' : 'dust'); });
 
@@ -564,6 +588,59 @@
     if (t.right !== null) arrow(LW - 22, 1, t.rt);
   }
 
+  /* ---------- underground levels ---------- */
+  var ugAcc = {};
+  function ugInfo(id) {
+    var k = SE.UG[id], st = SE.ug.state(id), p = SE.ug.get(id), C = G.C(), now = Date.now();
+    var o = { id: id, n: k.n, short: k.short, state: st, lv: p ? p.lv : 0, closed: !!(p && p.closed), inc: (C.ugInc && C.ugInc[id]) || 0, dig: k.dig, cost: k.cost, unlock: k.unlock,
+      prev: SE.ug.prevId(id) ? SE.UG[SE.ug.prevId(id)].short : '', frac: 0, secs: 0 };
+    if (st === 'building') { o.frac = clamp(1 - (p.end - now) / p.total, 0, 1); o.secs = Math.ceil((p.end - now) / 1000); }
+    return o;
+  }
+  function drawUG(y0, tx, dt) {
+    var top = y0 + SE.UG_TOP, depth = SE.UG_ORDER.length * SE.UG_H;
+    if (top > LH + 10 || top + depth < -10) return;
+    // concrete shaft walls around the chambers
+    R(tx - 3, top, 3, depth, '#2c3160'); R(tx - 3, top, 1, depth, '#454c8c'); R(tx + 168, top, 3, depth, '#2c3160'); R(tx + 170, top, 1, depth, '#1b1e36');
+    R(tx - 6, top + 2, 2, depth - 2, '#59627f');
+    for (var i = 0; i < SE.UG_ORDER.length; i++) {
+      var ly = top + i * SE.UG_H;
+      if (ly > LH || ly + SE.UG_H < 0) continue;
+      var id = SE.UG_ORDER[i], info = ugInfo(id);
+      SE.ugArt.draw(ctx, info, tx, ly, tsec, dt);
+      R(tx, ly, 168, 2, '#3a3550'); R(tx, ly, 168, 1, '#5a5478');        // slab between the levels
+      if (info.state === 'built' && info.inc > 0 && !info.closed) {          // little coin popups, like the tower rooms
+        var a = ugAcc[id] || (ugAcc[id] = { acc: 0, tm: 2 + Math.random() * 3 });
+        a.acc += info.inc / 60 * dt; a.tm -= dt;
+        if (a.tm <= 0) { if (a.acc >= 1) { popups.push({ x: SE.TX + 20 + Math.random() * 130, y: SE.UG_TOP + i * SE.UG_H + 14, vy: -9, txt: '+' + SE.fmt(a.acc), life: 1.6, col: '#ffe66a' }); a.acc = 0; } a.tm = 4 + Math.random() * 4; }
+      }
+    }
+    R(tx - 6, top + depth, 180, 3, '#1b1830'); R(tx - 6, top + depth, 180, 1, '#454c8c');   // foundation
+  }
+  // depth navigator: a thin strip of chips on the right edge (T = top, G = street, B1..B5 = underground)
+  var NAVCH = null;
+  function navList() {
+    var l = [{ k: 'T', go: function () { V.focusTop(false); } }, { k: 'G', go: function () { V.focusGround(); V.panTo(0); } }];
+    SE.UG_ORDER.forEach(function (id) { l.push({ k: 'B' + SE.UG[id].n, id: id, go: function () { V.focusUG(id); } }); });
+    return l;
+  }
+  function navBox() { var l = navList(), h = l.length * 10; return { l: l, x: LW - 14, y: Math.floor((hudL + LH - navL) / 2 - h / 2) + 4, h: h }; }
+  function navHit(lx, ly) {
+    var b = navBox();
+    if (lx < b.x - 1 || lx > LW || ly < b.y || ly >= b.y + b.h) return null;
+    return b.l[Math.floor((ly - b.y) / 10)].go;
+  }
+  function drawNav() {
+    var b = navBox(), vy = camTop + (hudL + LH - navL) / 2, cur;
+    if (vy > SE.UG_TOP) cur = 2 + clamp(Math.floor((vy - SE.UG_TOP) / SE.UG_H), 0, SE.UG_ORDER.length - 1); else if (vy > -70) cur = 1; else cur = 0;
+    A(0.8); R(b.x - 1, b.y - 1, 14, b.h + 1, '#0a0f2c'); A(1);
+    for (var i = 0; i < b.l.length; i++) {
+      var it = b.l[i], yy = b.y + i * 10, on = i === cur, ok = !it.id || SE.ug.dug(it.id);
+      R(b.x, yy, 12, 9, on ? '#4aa8ff' : '#1b2a5e'); if (on) R(b.x, yy, 12, 1, '#a8d4ff');
+      art.text(ctx, it.k, b.x + 6 - (art.textW(it.k) >> 1), yy + 2, on ? '#fff' : (ok ? '#c8d2ff' : '#5a6498'), null);
+    }
+  }
+
   /* ---------- main render ---------- */
   V.render = function (dt) {
     if (!ctx) return;
@@ -585,6 +662,7 @@
     var y0 = -ct;                       // ground line on screen
     drawGround(y0);
     for (var pl = 0; pl < SE.PLOT_ORDER.length; pl++) { var pdf = SE.PLOTS[SE.PLOT_ORDER[pl]]; SE.cityArt.drawPlot(ctx, pdf.id, offX + pdf.x, y0, tsec, SE.sky.night, dt); }
+    drawUG(y0, tx, dt);
 
     // exterior walls
     var topScreen = (-(n + 1) * SE.RH) - ct;
@@ -616,6 +694,12 @@
         if (r) simRoom(r, dt, true);
         drawRoom(r, fi, si, tx + si * SE.RW, fy);
       }
+      // exterior: slab edge, little balconies with railings and flower pots
+      R(tx - 3, fy + SE.RH - 1, 174, 1, '#3a4070'); R(tx - 3, fy + SE.RH - 2, 174, 1, '#59627f');
+      if (fi % 2 === 0) {
+        R(tx - 9, fy + 36, 6, 1, '#7a84a6'); R(tx - 9, fy + 31, 1, 6, '#7a84a6'); R(tx - 9, fy + 31, 6, 1, '#9aa3c0'); R(tx - 7, fy + 32, 2, 2, '#3fc15a');
+        R(tx + 171, fy + 36, 6, 1, '#7a84a6'); R(tx + 176, fy + 31, 1, 6, '#7a84a6'); R(tx + 171, fy + 31, 6, 1, '#9aa3c0'); R(tx + 173, fy + 32, 2, 2, '#ff6fb1');
+      }
       // floor number tag
       if (!S.floors[fi].slots[0] || S.floors[fi].end > 0) art.text(ctx, String(fi + 1), tx + 3, fy + 33, '#5a62a8', null);
     }
@@ -625,6 +709,7 @@
     drawRoofAndCrane(tx, topScreen);
     drawCars(y0, dt); drawPeds(y0, dt);
     if (y0 < LH + 40 && y0 > -20) drawArrows(y0);
+    drawNav();
 
     // bonus coin
     bonusT -= dt;

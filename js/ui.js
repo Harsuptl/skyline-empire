@@ -137,9 +137,66 @@
       h += '<div class="row-card"><div class="ico">' + ic(CITY_IC[d.kind], 3) + '</div><div class="txt"><b>' + d.name + ' \u00b7 ' + k.name + '</b><small>' + plotStatus(id) + '</small></div>' +
         (ok ? '<button class="gbtn small" data-act="goPlot" data-id="' + id + '">GO</button>' : '<button class="gbtn off">LV ' + d.unlock + '</button>') + '</div>';
     });
-    h += '<div class="sect">More districts, underground levels and a metro are coming in later updates.</div>';
+    h += '<div class="sect">UNDERGROUND - dig down, one level at a time. Scroll down below the street, or use the T / G / B1-B5 strip.</div>';
+    SE.UG_ORDER.forEach(function (id) {
+      var k = SE.UG[id], st = SE.ug.state(id), ok = st !== 'locked' && st !== 'wait';
+      h += '<div class="row-card"><div class="ico">' + ic(k.icon, 3) + '</div><div class="txt"><b>B' + k.n + ' \u00b7 ' + k.name + '</b><small>' + ugStatus(id) + '</small></div>' +
+        (ok ? '<button class="gbtn small" data-act="goUG" data-id="' + id + '">GO</button>' : '<button class="gbtn off">' + (st === 'locked' ? 'LV ' + k.unlock : 'DIG B' + (k.n - 1)) + '</button>') + '</div>';
+    });
     return h;
   }
+  function ugStatus(id) {
+    var k = SE.UG[id], st = SE.ug.state(id), p = SE.ug.get(id);
+    if (st === 'locked') return 'Unlocks at level ' + k.unlock;
+    if (st === 'wait') return 'Dig ' + SE.UG[SE.ug.prevId(id)].short + ' first';
+    if (st === 'dig') return 'Ready to dig: ' + fmt(k.dig);
+    if (st === 'dug') return 'Dug - fit it out: ' + fmt(k.cost);
+    if (st === 'building') return 'Under construction...';
+    return 'Lv ' + p.lv + (p.closed ? ' \u00b7 CLOSED' : '');
+  }
+  var ugOpen = null;
+  function ugModal(id) {
+    var k = SE.UG[id], U = SE.ug, st = U.state(id), p = U.get(id), C = G.C(), h = '<h2>B' + k.n + ' \u00b7 ' + k.name + '</h2>', rows = '';
+    ugOpen = id;
+    if (st === 'locked') {
+      h += '<p>This level unlocks at <b>player level ' + k.unlock + '</b>. You are level ' + S().level + '.</p><p style="font-size:12px">' + k.desc + '</p><div class="btns"><button class="gbtn blue" data-act="closeModal">OK</button></div>';
+    } else if (st === 'wait') {
+      h += '<p>Dig <b>' + SE.UG[U.prevId(id)].name + '</b> first. Levels are dug from the top down.</p><div class="btns"><button class="gbtn blue" data-act="closeModal">OK</button></div>';
+    } else if (st === 'dig') {
+      h += '<p>Excavate this level under your tower.</p><p style="font-size:12px">' + k.desc + '</p><div class="btns">' + costBtn(k.dig, 'digUG', 'data-id="' + id + '"', '', 'DIG') + '<button class="gbtn blue small" data-act="closeModal">Not now</button></div>';
+    } else if (st === 'dug') {
+      h += '<p style="font-size:12px">' + k.desc + '</p>';
+      rows += '<span>Build time</span><span>' + SE.fmtTime(G.buildMs(k.time) / 1000) + '</span>';
+      if (k.income > 0) rows += '<span>Income at Lv 1</span><span>+' + fmt(U.incomeAt(id, 1)) + '/min</span>';
+      rows += '<span>Upkeep</span><span>from ' + fmt(k.minUp) + '/min</span>';
+      h += '<div class="kv">' + rows + '</div><div class="btns">' + costBtn(k.cost, 'buildUG', 'data-id="' + id + '"', '', 'BUILD') + '<button class="gbtn blue small" data-act="closeModal">Not now</button></div>';
+    } else if (st === 'building') {
+      h += '<p>Fitting out the ' + k.short.toLowerCase() + '... <b data-end="' + p.end + '"></b></p><div class="btns"><button class="gbtn orange" data-act="skipUG" data-id="' + id + '" data-gem="' + G.gemSkipCost(p.end) + '">Finish now ' + ic('gem', 2) + G.gemSkipCost(p.end) + '</button><button class="gbtn blue" data-act="closeModal">OK</button></div>';
+    } else {
+      h = '<h2>B' + k.n + ' \u00b7 ' + k.name + ' \u00b7 Lv ' + p.lv + '</h2>';
+      rows += '<span>Status</span><span style="color:' + (p.closed ? '#ff8f8f' : '#6dff8f') + '">' + (p.closed ? 'CLOSED - no coins for upkeep' : 'Open') + '</span>';
+      if (k.income > 0) rows += '<span>Income</span><span>+' + fmt((C.ugInc && C.ugInc[id]) || 0) + '/min</span>';
+      rows += '<span>Upkeep</span><span>-' + fmt((C.ugUpkeep && C.ugUpkeep[id]) || 0) + '/min</span>';
+      var nx = Math.min(k.max, p.lv + 1);
+      if (id === 'B1') rows += '<span>Parking bays</span><span>' + U.bays(p.lv) + (p.lv < k.max ? ' \u2192 ' + U.bays(nx) : '') + '</span>';
+      if (id === 'B2') rows += '<span>Offline cap</span><span>+' + p.lv + 'h</span><span>Offline rate</span><span>+' + (p.lv * 2) + '%</span>';
+      if (id === 'B3') rows += '<span>Shops open</span><span>' + U.shopsOpen(p.lv) + '/3</span>';
+      if (id === 'B4') rows += '<span>Power</span><span>+' + k.supP * p.lv + '</span><span>Water</span><span>+' + k.supW * p.lv + '</span><span>Upkeep cut (others)</span><span>-' + Math.round(k.cut * p.lv * 100) + '%</span>';
+      if (id === 'B5') rows += '<span>Tickets sold</span><span>' + fmt(U.passengers(p.lv, (C.ugInc && C.ugInc.B5) || 0)) + '/min</span><span>Train cars</span><span>' + U.trainCars(p.lv) + '</span><span>Shop Row + Mall</span><span>+' + Math.round(k.link * p.lv * 100) + '%</span>';
+      if (k.income > 0) rows += '<span>Next level</span><span>' + (p.lv < k.max ? '+' + fmt(U.incomeAt(id, p.lv + 1) - U.incomeAt(id, p.lv)) + '/min' : 'MAX') + '</span>';
+      h += '<div class="kv">' + rows + '</div><div class="btns">';
+      h += p.lv < k.max ? costBtn(U.upCost(id), 'upUG', 'data-id="' + id + '"', '', 'UPGRADE') : '<button class="gbtn off">MAX LEVEL</button>';
+      h += '<button class="gbtn blue small" data-act="closeModal">Close</button></div>';
+    }
+    modal(h); liveRefresh();
+  }
+  SE.on('tapUG', function (e) {
+    ghostUntil = Date.now() + 300;
+    if (placing) return;
+    if (sheetName) closeSheet();
+    ugModal(e.id);
+  });
+  SE.on('ug', function () { if (sheetName === 'build' && tabs.build === 'city') renderSheet(); });
   function plotModal(id) {
     var C = SE.city, d = SE.PLOTS[id], k = C.kind(id), p = C.get(id), st = S(), h = '<h2>' + d.name + '</h2>', rows = '';
     if (!C.owned(id)) {
@@ -384,12 +441,15 @@
   function incomeModal() {
     var C = G.C(), st = S(), d = new Date();
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    var cap = 3 + (st.acct ? 5 : 0), rate = 0.10 + 0.05 * (st.upg.offline || 0);
+    var cap = 3 + (st.acct ? 5 : 0) + SE.ug.extraHours(), rate = 0.10 + 0.05 * (st.upg.offline || 0) + SE.ug.offlineBonus();
     var base = C.total / (C.boost || 1);
     var rows = [['house', SE.MGR.home.label, C.byCat.home, 'residents: ' + C.pop], ['case', SE.MGR.office.label, C.byCat.office, C.jobsFilled + '/' + C.jobs + ' jobs'],
       ['burger', SE.MGR.food.label, C.byCat.food, ''], ['plant', SE.MGR.fun.label, C.byCat.fun, '']];
     if (C.cityInc > 0) rows.push(['grid', 'Shop Row rent', C.cityInc, '']);
     if (C.parkUpkeep > 0) rows.push(['plant', 'City Park upkeep', -C.parkUpkeep, 'paid per minute']);
+    SE.UG_ORDER.forEach(function (id) { if (C.ugInc && C.ugInc[id] > 0) rows.push([SE.UG[id].icon, SE.UG[id].short.charAt(0) + SE.UG[id].short.slice(1).toLowerCase() + ' income', C.ugInc[id], '']); });
+    if (C.ugInc && C.ugInc.metroShops > 0) rows.push(['train', 'Metro shoppers (Shop Row)', C.ugInc.metroShops, '']);
+    if (C.ugUpkeepTotal > 0) rows.push(['bolt', 'Underground upkeep', -C.ugUpkeepTotal, 'paid per minute']);
     var h = '<div class="paper"><h2>INCOME STATEMENT</h2><div class="meta"><span>MY SKYSCRAPER \u00b7 Right now</span><span>' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</span></div>';
     rows.forEach(function (r) { h += '<div class="line">' + ic(r[0], 2) + '<span>' + r[1] + '</span><small>' + r[3] + '</small><span class="dots"></span><span>' + (r[2] < 0 ? '-' + fmt(-r[2]) : '+' + fmt(r[2])) + '</span></div>'; });
     h += '<div class="total"><span>TOTAL / MIN</span><b>' + ic('coin', 3) + fmt(C.total) + '</b></div>';
@@ -477,6 +537,11 @@
     buildPlot: function (el) { if (fail(SE.city.build(el.dataset.id))) return; toast('Construction started!', 'good'); plotModal(el.dataset.id); },
     upPlot: function (el) { if (fail(SE.city.upgrade(el.dataset.id))) return; toast('Upgraded!', 'good'); plotModal(el.dataset.id); },
     skipPlot: function (el) { if (fail(SE.city.skip(el.dataset.id))) return; closeModal(); },
+    goUG: function (el) { closeSheet(); V.focusUG(el.dataset.id); },
+    digUG: function (el) { if (fail(SE.ug.dig(el.dataset.id))) return; toast('Excavation complete!', 'good'); ugModal(el.dataset.id); },
+    buildUG: function (el) { if (fail(SE.ug.build(el.dataset.id))) return; toast('Construction started!', 'good'); ugModal(el.dataset.id); },
+    upUG: function (el) { if (fail(SE.ug.upgrade(el.dataset.id))) return; toast('Upgraded!', 'good'); ugModal(el.dataset.id); },
+    skipUG: function (el) { if (fail(SE.ug.skip(el.dataset.id))) return; closeModal(); },
     goPlot: function (el) { closeSheet(); V.focusPlot(el.dataset.id); },
     toggleStats: function () { SE.analytics.setEnabled(!SE.analytics.enabled()); menuModal(); },
     toggleSound: function () { G.setSound(!S().sound); menuModal(); },
@@ -530,6 +595,7 @@
   SE.on('tapLobby', function () { var C = G.C(); toast('Lobby \u00b7 ' + C.pop + ' residents \u00b7 ' + C.jobsFilled + ' workers today'); });
   SE.on('done', function (d) {
     var st = S();
+    if (d.ug) { toast(SE.UG[d.ug].name + ' is ready!', 'good'); if (ugOpen === d.ug && !$('modalWrap').classList.contains('hidden')) ugModal(d.ug); return; }
     if (d.city) { toast(SE.city.kind(d.city).name + ' is ready!', 'good'); if (plotOpen === d.city && !$('modalWrap').classList.contains('hidden')) plotModal(d.city); return; }
     if (d.floor) toast('Floor ' + (d.fi + 1) + ' complete! Build rooms on it.', 'good');
     else toast(SE.TYPES[d.t].name + ' is ready!', 'good');

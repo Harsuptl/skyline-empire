@@ -102,6 +102,11 @@
       wrap('buy', function (r, a) { if (r === '') A.track('city_land_bought', { plot: String(a[0]) }); }, SE.city);
       wrap('build', function (r, a) { if (r === '') A.track('city_built', { plot: String(a[0]), kind: SE.PLOTS[a[0]].kind }); }, SE.city);
       wrap('upgrade', function (r, a) { if (r === '') A.track('city_upgraded', { plot: String(a[0]), level: SE.city.get(a[0]).lv }); }, SE.city);
+      if (SE.ug) {
+        wrap('dig', function (r, a) { if (r === '') A.track('underground_dug', { level_id: String(a[0]) }); }, SE.ug);
+        wrap('build', function (r, a) { if (r === '') A.track('underground_built', { level_id: String(a[0]) }); }, SE.ug);
+        wrap('upgrade', function (r, a) { if (r === '') A.track('underground_upgraded', { level_id: String(a[0]), level: SE.ug.get(a[0]).lv }); }, SE.ug);
+      }
     }
     SE.on('reset', function () { A.track('game_reset', {}); lastLevel = 1; lastStage = 0; });
 
