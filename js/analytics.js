@@ -55,10 +55,11 @@
     }
   };
 
-  function wrap(name, fn) {
-    var orig = G[name];
+  function wrap(name, fn, obj) {
+    obj = obj || G;
+    var orig = obj[name];
     if (typeof orig !== 'function') return;
-    G[name] = function () {
+    obj[name] = function () {
       var res = orig.apply(this, arguments);
       try { fn(res, arguments); } catch (e) { }
       return res;
@@ -97,6 +98,11 @@
     wrap('checkAway', function (r) {
       if (r) A.track('offline_earnings_shown', { minutes_away: Math.round(r.away / 60), capped: !!r.capped });
     });
+    if (SE.city) {
+      wrap('buy', function (r, a) { if (r === '') A.track('city_land_bought', { plot: String(a[0]) }); }, SE.city);
+      wrap('build', function (r, a) { if (r === '') A.track('city_built', { plot: String(a[0]), kind: SE.PLOTS[a[0]].kind }); }, SE.city);
+      wrap('upgrade', function (r, a) { if (r === '') A.track('city_upgraded', { plot: String(a[0]), level: SE.city.get(a[0]).lv }); }, SE.city);
+    }
     SE.on('reset', function () { A.track('game_reset', {}); lastLevel = 1; lastStage = 0; });
 
     // level and stage changes happen inside game logic, so watch for them

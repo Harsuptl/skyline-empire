@@ -14,7 +14,8 @@ window.SE = window.SE || {};
 
   SE.CATS = [
     { id: 'all', name: 'ALL' }, { id: 'supply', name: 'SUPPLY' }, { id: 'home', name: 'HOME' },
-    { id: 'office', name: 'OFFICE' }, { id: 'food', name: 'FOOD' }, { id: 'fun', name: 'FUN' }
+    { id: 'office', name: 'OFFICE' }, { id: 'food', name: 'FOOD' }, { id: 'fun', name: 'FUN' },
+    { id: 'city', name: 'CITY' }
   ];
 
   // manager categories
@@ -51,6 +52,20 @@ window.SE = window.SE || {};
     'office', 'cafe', 'fastfood', 'restaurant', 'gym', 'arcade'];
 
   // leveled values
+  // ---- city expansion (land plots beside the tower) ----
+  // world x: the tower occupies 0..180. Plots sit left and right of it.
+  SE.PLOTS = {
+    R1: { id: 'R1', name: 'East Lot',  x: 186,  w: 176, kind: 'park',  unlock: 3, land: 8000 },
+    L1: { id: 'L1', name: 'West Lot',  x: -182, w: 176, kind: 'shops', unlock: 5, land: 15000 }
+  };
+  SE.PLOT_ORDER = ['R1', 'L1'];
+  SE.CITY = {
+    park:  { name: 'City Park', cost: 12000, time: 120, max: 5, upMul: 2.2,
+             home: 0.05, sat: 0.04, upkeep: 0.005, minUpkeep: 8,
+             desc: 'Residents love living next to a park: more rent from homes and happier customers. Costs upkeep every minute.' },
+    shops: { name: 'Shop Row', cost: 30000, time: 180, max: 5, upMul: 1.9, income: 2400,
+             desc: 'A street of small shops. Earns coins from your residents and workers.' }
+  };
   SE.lv = function (base, lv, k) { return Math.round(base * (1 + k * (lv - 1))); };
   SE.incomeAt = function (t, lv) { return t.income * Math.pow(1.6, lv - 1); };
 

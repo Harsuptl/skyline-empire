@@ -3,7 +3,7 @@
 (function (SE) {
   var V = SE.view = {};
   var G = SE.game, art = SE.art;
-  var canvas, ctx, LW = 180, LH = 360, K = 4, dpr = 1, offX = 0, camTop = -400, vel = 0, hudL = 80, navL = 40;
+  var canvas, ctx, LW = 180, LH = 360, K = 4, dpr = 1, offX = 0, offBase = 0, camX = 0, velX = 0, camXTarget = null, camTop = -400, vel = 0, hudL = 80, navL = 40;
   var tsec = 0, camTarget = null;
   var pmap = new WeakMap();
   var popups = [], bonus = null, bonusT = 40;
@@ -53,7 +53,7 @@
     canvas.style.width = (LW * K / dpr) + 'px'; canvas.style.height = (LH * K / dpr) + 'px';
     canvas.style.left = ((cssW - LW * K / dpr) / 2) + 'px';
     ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
-    offX = Math.floor((LW - 180) / 2);
+    offBase = Math.floor((LW - 180) / 2); offX = offBase - Math.round(camX);
     var hud = document.getElementById('hud'), nav = document.getElementById('nav');
     hudL = Math.ceil((hud ? hud.offsetHeight : 160) * dpr / K);
     navL = Math.ceil((nav ? nav.offsetHeight : 70) * dpr / K);
@@ -62,31 +62,46 @@
   function nF() { return G.S().floors.length; }
   function roofY() { return -(nF() + 1) * SE.RH; }
   function minCam() { var m = roofY() - hudL - 66; return Math.min(m, maxCam()); }
-  function maxCam() { return 36 + navL - LH; }
-  function clampCam() { camTop = clamp(camTop, minCam(), maxCam()); }
+  // when looking at the lots to the side, let the ground rise up the screen so the lot gets more room
+  function lotFrac() { return clamp((Math.abs(camX) - 40) / 100, 0, 1); }
+  function maxCam() { return 36 + navL - LH + Math.round(LH * 0.16 * lotFrac()); }
+  var CAMX = 186;   // how far the camera may pan left / right (world px)
+  function clampCam() { camTop = clamp(camTop, minCam(), maxCam()); camX = clamp(camX, -CAMX, CAMX); }
+  // pan sideways to a plot (-1 west lot, 1 east lot, 0 = the tower)
+  V.panTo = function (wx) { camXTarget = clamp(wx, -CAMX, CAMX); };
+  V.focusGround = function () { camTarget = 36 + navL - LH; };
+  V.focusPlot = function (id) { camTarget = 36 + navL - LH + Math.round(LH * 0.16); V.panTo(SE.PLOTS[id].x < 0 ? -CAMX : (SE.PLOTS[id].x > 180 ? CAMX : 0)); };
   V.focusTop = function (instant) { var t = minCam(); if (instant) camTop = t; else camTarget = t; };
   V.focusFloor = function (fi) {
     var y = -(fi + 2) * SE.RH + SE.RH / 2;
     camTarget = clamp(y - (LH - navL - hudL) / 2 - hudL * 0.2 - 10 + (hudL - navL) / 2 * 0, minCam(), maxCam());
   };
-  V.world = function () { return { camTop: camTop, LH: LH }; };
+  V.world = function () { return { camTop: camTop, LH: LH, camX: camX, LW: LW }; };
 
   /* ---------- input ---------- */
   function bindInput() {
     var down = null, pendingTap = null;
     canvas.addEventListener('pointerdown', function (e) {
-      down = { x: e.clientX, y: e.clientY, t: performance.now(), cam: camTop, moved: false, ly: e.clientY, lt: performance.now() };
-      vel = 0; camTarget = null;
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), cam: camTop, camx: camX, axis: null, moved: false, ly: e.clientY, lx: e.clientX, lt: performance.now() };
+      vel = 0; velX = 0; camTarget = null; camXTarget = null;
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { }
     });
     canvas.addEventListener('pointermove', function (e) {
       if (!down) return;
-      var dy = (e.clientY - down.y) * dpr / K;
-      if (Math.abs(e.clientY - down.y) > 7) down.moved = true;
+      var dy = (e.clientY - down.y) * dpr / K, dx = (e.clientX - down.x) * dpr / K;
+      if (!down.moved && (Math.abs(e.clientY - down.y) > 7 || Math.abs(e.clientX - down.x) > 7)) {
+        down.moved = true; down.axis = Math.abs(e.clientX - down.x) > Math.abs(e.clientY - down.y) * 1.2 ? 'x' : 'y';   // lock to one direction per drag
+      }
       if (down.moved) {
-        camTop = clamp(down.cam - dy, minCam(), maxCam());
         var now = performance.now(), dt = (now - down.lt) / 1000;
-        if (dt > 0.001) { vel = vel * 0.6 + (-(e.clientY - down.ly) * dpr / K / dt) * 0.4; down.ly = e.clientY; down.lt = now; }
+        if (down.axis === 'y') {
+          camTop = clamp(down.cam - dy, minCam(), maxCam());
+          if (dt > 0.001) { vel = vel * 0.6 + (-(e.clientY - down.ly) * dpr / K / dt) * 0.4; down.ly = e.clientY; }
+        } else {
+          camX = clamp(down.camx - dx, -CAMX, CAMX);
+          if (dt > 0.001) { velX = velX * 0.6 + (-(e.clientX - down.lx) * dpr / K / dt) * 0.4; down.lx = e.clientX; }
+        }
+        down.lt = now;
       }
     });
     function end(e) {
@@ -98,14 +113,14 @@
         pendingTap = { x: e.clientX, y: e.clientY, t: performance.now() }; vel = 0;
         setTimeout(function () { if (pendingTap) { var p = pendingTap; pendingTap = null; tap(p.x, p.y); } }, 350);
       }
-      else if (performance.now() - d.lt > 80) vel = 0;
+      else if (performance.now() - d.lt > 80) { vel = 0; velX = 0; }
     }
     canvas.addEventListener('click', function () {
       if (pendingTap && performance.now() - pendingTap.t < 600) { var p = pendingTap; pendingTap = null; tap(p.x, p.y); }
     });
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', function () { down = null; });
-    canvas.addEventListener('wheel', function (e) { e.preventDefault(); camTop = clamp(camTop + e.deltaY * dpr / K * 0.5, minCam(), maxCam()); camTarget = null; }, { passive: false });
+    canvas.addEventListener('wheel', function (e) { e.preventDefault(); if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) camX = clamp(camX + (e.deltaX || e.deltaY) * dpr / K * 0.5, -CAMX, CAMX); else camTop = clamp(camTop + e.deltaY * dpr / K * 0.5, minCam(), maxCam()); camTarget = null; }, { passive: false });
   }
   function tap(cx, cy) {
     var rc = canvas.getBoundingClientRect();
@@ -113,10 +128,19 @@
     SE.emit('sfx', 'tap');
     if (bonus && Math.abs(lx - bonus.x) < 12 && Math.abs(ly - (bonus.y - camTop)) < 12) {
       var amt = Math.max(100, G.C().total * 1.2);
-      G.addCoins(amt); popups.push({ x: bonus.x, y: bonus.y, vy: -14, txt: '+' + SE.fmt(amt), life: 2, col: '#ffd23f', big: true });
+      G.addCoins(amt); popups.push({ x: bonus.x - offX, y: bonus.y, vy: -14, txt: '+' + SE.fmt(amt), life: 2, col: '#ffd23f', big: true });
       SE.emit('sfx', 'coin'); bonus = null; bonusT = 50 + Math.random() * 50; return;
     }
     var wx = lx - offX - SE.TX, wy = ly + camTop;
+    // edge arrows (go to the neighbouring lots) and the lots themselves
+    var ar = arrowHit(lx, ly); if (ar) { V.panTo(ar); return; }
+    if (wy > -62 && wy < 8) {
+      var wwx = lx - offX;
+      for (var pi = 0; pi < SE.PLOT_ORDER.length; pi++) {
+        var pd = SE.PLOTS[SE.PLOT_ORDER[pi]];
+        if (wwx >= pd.x && wwx < pd.x + pd.w) { SE.emit('tapPlot', { id: pd.id }); return; }
+      }
+    }
     if (wx >= -3 && wx < SE.RW * 3 + 3) {
       if (wy >= 0) return;
       var n = Math.floor(-wy / SE.RH), fi = n - 1;
@@ -168,7 +192,7 @@
       s.acc += r.inc / 60 * dt; s.tm -= dt;
       if (s.tm <= 0) {
         if (s.acc >= 1) {
-          var x = offX + SE.TX + r.si * SE.RW + 28, y = -(r.fi + 2) * SE.RH + 14;
+          var x = SE.TX + r.si * SE.RW + 28, y = -(r.fi + 2) * SE.RH + 14;
           popups.push({ x: x, y: y, vy: -9, txt: '+' + SE.fmt(s.acc), life: 1.6, col: '#ffe66a' });
           s.acc = 0;
         }
@@ -179,10 +203,11 @@
 
   function initStreet() {
     street.cars = [
-      { x: 20, v: 16, col: '#e8505b', dir: 1 }, { x: 150, v: 11, col: '#3b82f6', dir: -1 }, { x: 90, v: 20, col: '#ffcd3c', dir: 1 }
+      { x: 20, v: 16, col: '#e8505b', dir: 1 }, { x: 150, v: 11, col: '#3b82f6', dir: -1 }, { x: 90, v: 20, col: '#ffcd3c', dir: 1 },
+      { x: -200, v: 14, col: '#4ed48a', dir: 1 }, { x: 330, v: 13, col: '#b07bff', dir: -1 }, { x: 440, v: 18, col: '#ff8a3d', dir: -1 }
     ];
     street.peds = [];
-    for (var i = 0; i < 4; i++) street.peds.push(newPed(Math.random() * 180));
+    for (var i = 0; i < 7; i++) street.peds.push(newPed(-240 + Math.random() * 660));
     street.lobby = [];
     for (var j = 0; j < 3; j++) street.lobby.push({ look: art.newLook(j === 1 ? 'suit' : null), x: 20 + j * 50, tx: 30 + j * 40, state: 'walk', timer: 0, dir: 1 });
   }
@@ -248,19 +273,24 @@
     var dusk = SE.sky.dusk;
     if (dusk > 0.1) col = css(mix(mix(nightCol, dayCol, SE.sky.day), [90, 60, 110], dusk * 0.4));
     var litA = Math.min(1, SE.sky.night * 1.4);
+    var shift = camX * f * 0.5, SPAN = 420;
     for (var i = 0; i < list.length; i++) {
-      var b = list[i], x = b.x - 4, top = by - b.h;
-      if (x + b.w < 0 || x > LW) continue;
+      var b = list[i], top = by - b.h;
       if (top > LH) continue;
-      ctx.fillStyle = col; ctx.fillRect(x, top, b.w, Math.max(0, LH - top));
-      if (b.roof === 1) { ctx.fillRect(x + (b.w >> 1), top - 8, 1, 8); }
-      else if (b.roof === 2) { ctx.fillRect(x + 2, top - 3, b.w - 4, 3); }
-      if (litA > 0.05) {
-        var r = rng(b.seed + 3); ctx.globalAlpha = litA;
-        for (var wy = top + 4; wy < by - 3 && wy < LH; wy += 5) for (var wx = x + 2; wx < x + b.w - 2; wx += 4) {
-          var v = r(); if (v < 0.42) { ctx.fillStyle = v < 0.12 ? '#9ad0ff' : '#ffd96a'; ctx.fillRect(wx, wy, 2, 2); }
+      var x0 = (((b.x - 4 - shift) % SPAN) + SPAN) % SPAN;
+      for (var rep = 0; rep < 2; rep++) {
+        var x = x0 - rep * SPAN;
+        if (x + b.w < 0 || x > LW) continue;
+        ctx.fillStyle = col; ctx.fillRect(x, top, b.w, Math.max(0, LH - top));
+        if (b.roof === 1) { ctx.fillRect(x + (b.w >> 1), top - 8, 1, 8); }
+        else if (b.roof === 2) { ctx.fillRect(x + 2, top - 3, b.w - 4, 3); }
+        if (litA > 0.05) {
+          var r = rng(b.seed + 3); ctx.globalAlpha = litA;
+          for (var wy = top + 4; wy < by - 3 && wy < LH; wy += 5) for (var wx = x + 2; wx < x + b.w - 2; wx += 4) {
+            var v = r(); if (v < 0.42) { ctx.fillStyle = v < 0.12 ? '#9ad0ff' : '#ffd96a'; ctx.fillRect(wx, wy, 2, 2); }
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
       }
     }
   }
@@ -409,45 +439,129 @@
     if (Math.sin(tsec * 0.6 + 1) > -0.2) { R(trx + sw - 6, jy + 9 + cl, 14, 3, '#c0392b'); R(trx + sw - 6, jy + 9 + cl, 14, 1, '#e8645a'); R(trx + sw - 3, jy + 7 + cl, 1, 2, '#222'); R(trx + sw + 5, jy + 7 + cl, 1, 2, '#222'); }
   }
 
+  function hsh(n) { var q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); }
+  // everything on the street is anchored to the world (offX = screen x of world x 0), so it slides when you pan
   function drawGround(y0) {
-    // sidewalk, road
-    R(0, y0, LW, 7, '#8087a6'); R(0, y0, LW, 1, '#a6adcc'); for (var i = 0; i < LW; i += 10) R(i, y0 + 3, 1, 4, '#6e7494');
-    R(0, y0 + 7, LW, 2, '#4a4f6e');
-    R(0, y0 + 9, LW, 24, '#2a2d44'); for (var d = 0; d < LW; d += 14) R(d, y0 + 20, 8, 1, '#ffd23f');
-    R(0, y0 + 33, LW, 400, '#15172b');
-    // lamps + trees
-    var night = SE.sky.night;
-    for (var l = 12; l < LW; l += 70) {
-      R(l, y0 - 16, 1, 16, '#555a78'); R(l - 2, y0 - 17, 6, 2, '#555a78');
-      if (night > 0.3) { A(0.25 * night); R(l - 7, y0 - 15, 17, 14, '#ffe9a8'); A(1); R(l - 1, y0 - 15, 4, 1, '#fff3b0'); }
+    var ox = offX, night = SE.sky.night;
+    // sidewalk with paving joints + bevel
+    R(0, y0, LW, 7, '#8087a6'); R(0, y0, LW, 1, '#a6adcc');
+    var m = ((ox % 10) + 10) % 10; for (var i = m - 10; i < LW; i += 10) { R(i, y0 + 3, 1, 4, '#6e7494'); R(i + 5, y0 + 1, 1, 2, '#8d94b4'); }
+    R(0, y0 + 5, LW, 1, '#757c9c');
+    // curb with a highlight, then the road with asphalt grain, lane dashes and gutter
+    R(0, y0 + 7, LW, 1, '#b4bad4'); R(0, y0 + 8, LW, 2, '#4a4f6e');
+    R(0, y0 + 9, LW, 24, '#2a2d44');
+    var w0 = Math.floor(-ox / 5) * 5;
+    for (var gx = w0; gx < w0 + LW + 10; gx += 5) { var hv = hsh(gx); if (hv > 0.45) R(ox + gx + ((hv * 4) | 0), y0 + 11 + ((hsh(gx + 3) * 20) | 0), 1, 1, hv > 0.8 ? '#3a3e5c' : '#23263c'); }
+    R(0, y0 + 9, LW, 1, '#383c5a'); R(0, y0 + 31, LW, 2, '#1f2238');
+    var m2 = ((ox % 14) + 14) % 14; for (var d = m2 - 14; d < LW; d += 14) R(d, y0 + 20, 8, 1, '#ffd23f');
+    // zebra crossings in front of the lots
+    [-94, 274].forEach(function (cw) { var zx = ox + cw - 7; if (zx > LW || zx < -16) return; for (var z = 0; z < 24; z += 3) R(zx, y0 + 10 + z, 14, 2, '#d8dcee'); });
+    // soil below the street (the first look at the future underground levels)
+    var depth = 33, bands = ['#2a2233', '#262033', '#221c30', '#1d1829', '#191525', '#15111f'];
+    for (var sb = 0; sb < bands.length; sb++) { R(0, y0 + depth, LW, 26, bands[sb]); depth += 26; }
+    R(0, y0 + depth, LW, 400, '#120f1c');
+    R(0, y0 + 33, LW, 1, '#3a2f45');
+    var p0 = Math.floor(-ox / 6) * 6;
+    for (var pg = p0; pg < p0 + LW + 12; pg += 6) { var ph2 = hsh(pg + 7); if (ph2 > 0.35) { var py = y0 + 36 + ((hsh(pg + 11) * 150) | 0); R(ox + pg, py, 2 + ((ph2 * 2) | 0), 1 + ((ph2 * 2) | 0), ph2 > 0.8 ? '#4a3f5a' : '#342c44'); } }
+    // street lamps with warm pools of light at night
+    var l0 = Math.floor((-ox - 20) / 70) * 70 + 12;
+    for (var l = l0; l < l0 + LW + 140; l += 70) {
+      var lx = ox + l; if (lx < -10 || lx > LW + 10) continue;
+      R(lx, y0 - 16, 1, 16, '#555a78'); R(lx - 2, y0 - 17, 6, 2, '#555a78'); R(lx - 1, y0 - 1, 3, 1, '#444866');
+      if (night > 0.3) { A(0.25 * night); R(lx - 7, y0 - 15, 17, 14, '#ffe9a8'); A(0.12 * night); R(lx - 12, y0, 27, 7, '#ffe9a8'); A(1); R(lx - 1, y0 - 15, 4, 1, '#fff3b0'); }
     }
-    for (var tr = 40; tr < LW; tr += 90) {
-      if (tr > offX + SE.TX - 8 && tr < offX + SE.TX + 172) continue;
-      R(tr, y0 - 6, 2, 6, '#5a3920'); R(tr - 3, y0 - 13, 8, 8, '#2fa84f'); R(tr - 1, y0 - 15, 4, 3, '#4ed472');
-    }
+    // hydrant + mailbox between the tower and the lots, and bushes at the far ends
+    var hx = ox + 178; R(hx, y0 - 4, 3, 4, '#d9363e'); R(hx - 1, y0 - 3, 5, 1, '#d9363e'); R(hx, y0 - 5, 3, 1, '#ff6b6b');
+    var mx = ox - 3; R(mx - 3, y0 - 6, 5, 6, '#2f66c9'); R(mx - 3, y0 - 6, 5, 1, '#5b8de6'); R(mx - 2, y0 - 8, 3, 2, '#2f66c9');
+    [-188, 364, 378].forEach(function (bw) { var bx = ox + bw; if (bx < -14 || bx > LW + 14) return; R(bx, y0 - 5, 9, 5, '#2a8a45'); R(bx + 1, y0 - 7, 7, 3, '#34a455'); R(bx + 2, y0 - 7, 2, 1, '#5fd27a'); });
   }
   function drawCars(y0, dt) {
     for (var i = 0; i < street.cars.length; i++) {
       var c = street.cars[i];
-      c.x += c.v * c.dir * dt; if (c.dir > 0 && c.x > LW + 20) c.x = -24; if (c.dir < 0 && c.x < -24) c.x = LW + 20;
+      c.x += c.v * c.dir * dt; if (c.dir > 0 && c.x > 560) c.x = -420; if (c.dir < 0 && c.x < -420) c.x = 560;
+      var sx = offX + c.x; if (sx < -26 || sx > LW + 20) continue;
       var y = y0 + (c.dir > 0 ? 22 : 12);
-      R(c.x, y, 15, 5, c.col); R(c.x + 3, y - 3, 9, 3, c.col); R(c.x + 4, y - 2, 7, 2, '#bfe8ff'); R(c.x + 7, y - 3, 1, 3, c.col);
-      R(c.x + 2, y + 5, 3, 2, '#111'); R(c.x + 10, y + 5, 3, 2, '#111');
-      var hx = c.dir > 0 ? c.x + 15 : c.x - 1; R(hx, y + 1, 1, 2, '#fff6a8');
+      A(0.35); R(sx + 1, y + 6, 14, 2, '#05060f'); A(1);                              // ground shadow
+      R(sx, y, 15, 5, c.col); R(sx + 3, y - 3, 9, 3, c.col); R(sx + 4, y - 2, 7, 2, '#bfe8ff'); R(sx + 7, y - 3, 1, 3, c.col);
+      R(sx, y, 15, 1, 'rgba(255,255,255,0.28)'); R(sx, y + 4, 15, 1, 'rgba(0,0,0,0.25)'); R(sx + 4, y - 2, 3, 1, '#fff');
+      R(sx + 2, y + 5, 3, 2, '#111'); R(sx + 10, y + 5, 3, 2, '#111'); R(sx + 3, y + 5, 1, 1, '#777'); R(sx + 11, y + 5, 1, 1, '#777');
+      var hx = c.dir > 0 ? sx + 15 : sx - 1; R(hx, y + 1, 1, 2, '#fff6a8'); R(c.dir > 0 ? sx - 1 : sx + 15, y + 1, 1, 2, '#d9363e');
       if (SE.sky.night > 0.3) { A(0.18); R(c.dir > 0 ? hx : hx - 9, y, 10, 4, '#fff6a8'); A(1); }
     }
   }
   function drawPeds(y0, dt) {
-    var doorX = offX + SE.TX + 68 + 16;
+    var doorX = SE.TX + 68 + 16;      // world x of the lobby door
     street.doorOpen = Math.max(0, (street.doorOpen || 0) - dt);
     for (var i = 0; i < street.peds.length; i++) {
       var p = street.peds[i];
       p.x += p.dir * p.v * dt;
       if (p.door && Math.abs(p.x - doorX) < 2 && p.alpha === 1) { p.entering = true; }
-      if (p.entering) { p.alpha -= dt * 1.5; street.doorOpen = 0.8; if (p.alpha <= 0) { street.peds[i] = newPed(p.dir > 0 ? -6 : LW + 6); street.peds[i].dir = p.dir > 0 ? 1 : -1; continue; } }
-      if (p.x > LW + 8 || p.x < -8) { street.peds[i] = newPed(p.dir > 0 ? -6 : LW + 6); street.peds[i].dir = p.dir; continue; }
-      A(Math.max(0, p.alpha)); art.person(ctx, p.x, y0 + 5, p.look, tsec, p.dir, 'walk'); A(1);
+      if (p.entering) { p.alpha -= dt * 1.5; street.doorOpen = 0.8; if (p.alpha <= 0) { street.peds[i] = newPed(p.dir > 0 ? -250 : 440); street.peds[i].dir = p.dir > 0 ? 1 : -1; continue; } }
+      if (p.x > 450 || p.x < -260) { street.peds[i] = newPed(p.dir > 0 ? -250 : 440); street.peds[i].dir = p.dir; continue; }
+      var psx = offX + p.x; if (psx < -8 || psx > LW + 8) continue;
+      A(Math.max(0, p.alpha)); art.person(ctx, psx, y0 + 5, p.look, tsec, p.dir, 'walk'); A(1);
     }
+  }
+
+  /* ---------- sparkles and dust (upgrades, completed buildings) ---------- */
+  var parts = [];
+  V.burst = function (wx, wy, kind) {
+    var n = kind === 'dust' ? 8 : 16;
+    for (var i = 0; i < n && parts.length < 140; i++) {
+      var a = Math.random() * Math.PI * 2, sp = (kind === 'dust' ? 6 : 14) + Math.random() * 14;
+      parts.push({ x: wx, y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === 'dust' ? 2 : 10), life: 0.7 + Math.random() * 0.6, max: 1.3, kind: kind,
+        col: kind === 'dust' ? '#d8cdb0' : (kind === 'done' ? ['#6dff8f', '#fff', '#b8ffd0'][i % 3] : ['#ffd23f', '#fff6a8', '#fff', '#ffa31a'][i % 4]) });
+    }
+    if (kind !== 'dust') parts.push({ x: wx, y: wy, vx: 0, vy: 0, life: 0.5, max: 0.5, kind: 'ring', col: kind === 'done' ? '#6dff8f' : '#ffd23f' });
+  };
+  function drawParts(dt, ct) {
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i]; p.life -= dt;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      var sx = Math.round(offX + p.x), sy = Math.round(p.y - ct), t = p.life / p.max;
+      if (p.kind === 'ring') { var rr = Math.round((1 - t) * 20); A(t); R(sx - rr, sy - rr, rr * 2 + 1, 1, p.col); R(sx - rr, sy + rr, rr * 2 + 1, 1, p.col); R(sx - rr, sy - rr, 1, rr * 2 + 1, p.col); R(sx + rr, sy - rr, 1, rr * 2 + 1, p.col); A(1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.kind === 'dust' ? -2 : 26) * dt;
+      A(Math.min(1, t * 1.6)); R(sx, sy, p.kind === 'dust' ? 2 : (t > 0.5 ? 2 : 1), p.kind === 'dust' ? 2 : (t > 0.5 ? 2 : 1), p.col); A(1);
+    }
+  }
+  SE.on('upgraded', function (r) { V.burst(SE.TX + r.si * SE.RW + 28, -(r.fi + 2) * SE.RH + 22, 'upgrade'); });
+  SE.on('placed', function (p) { V.burst(SE.TX + p.si * SE.RW + 28, -(p.fi + 2) * SE.RH + 36, 'dust'); });
+  SE.on('done', function (d) {
+    if (d.city) { var pd = SE.PLOTS[d.city]; V.burst(pd.x + pd.w / 2, -14, 'done'); }
+    else if (d.floor) { V.burst(SE.TX + 84, -(d.fi + 2) * SE.RH + 22, 'done'); }
+    else V.burst(SE.TX + d.si * SE.RW + 28, -(d.fi + 2) * SE.RH + 22, 'done');
+  });
+  SE.on('city', function (e) { var pd = SE.PLOTS[e.id]; V.burst(pd.x + pd.w / 2, -16, e.what === 'upgrade' ? 'upgrade' : 'dust'); });
+
+  /* ---------- edge arrows: tap to travel to the neighbouring lots ---------- */
+  function arrowTargets() {
+    // which way each edge arrow goes right now
+    var t = { left: null, right: null, lt: '', rt: '' };
+    if (Math.abs(camX) < 40) { t.left = -CAMX; t.right = CAMX; t.lt = 'SHOPS'; t.rt = 'PARK'; }
+    else if (camX > 40) { t.left = 0; t.lt = 'TOWER'; }
+    else { t.right = 0; t.rt = 'TOWER'; }
+    return t;
+  }
+  function arrowHit(lx, ly) {
+    var y0 = -Math.round(camTop), t = arrowTargets();
+    if (ly < y0 - 40 || ly > y0 + 6) return null;
+    if (lx < 22 && t.left !== null) return t.left;
+    if (lx > LW - 22 && t.right !== null) return t.right;
+    return null;
+  }
+  function drawArrows(y0) {
+    var t = arrowTargets(), pulse = 0.6 + 0.4 * Math.sin(tsec * 4);
+    function arrow(x, dir, label) {
+      var cy = y0 - 22;
+      A(0.85); R(x, cy - 9, 21, 19, '#14183a'); A(1);
+      A(pulse);
+      for (var k = 0; k < 4; k++) { var h = 7 - 2 * k, xx = dir > 0 ? x + 8 + k * 2 : x + 12 - k * 2; R(xx, cy - 5 - (h >> 1) + 3, 2, h, '#ffd23f'); }
+      A(1);
+      var tw = art.textW(label);
+      art.text(ctx, label, x + 10 - (tw >> 1), cy + 3, '#fff', '#14183a');
+    }
+    if (t.left !== null) arrow(1, -1, t.lt);
+    if (t.right !== null) arrow(LW - 22, 1, t.rt);
   }
 
   /* ---------- main render ---------- */
@@ -457,7 +571,11 @@
     if (camTarget !== null) { camTop += (camTarget - camTop) * Math.min(1, dt * 8); if (Math.abs(camTarget - camTop) < 0.4) { camTop = camTarget; camTarget = null; } }
     else if (Math.abs(vel) > 2) { camTop += vel * dt; vel *= Math.pow(0.06, dt); }
     else vel = 0;
-    var before = camTop; clampCam(); if (camTop !== before) vel = 0;
+    if (camXTarget !== null) { camX += (camXTarget - camX) * Math.min(1, dt * 8); if (Math.abs(camXTarget - camX) < 0.4) { camX = camXTarget; camXTarget = null; } }
+    else if (Math.abs(velX) > 2) { camX += velX * dt; velX *= Math.pow(0.06, dt); }
+    else velX = 0;
+    var before = camTop, beforeX = camX; clampCam(); if (camTop !== before) vel = 0; if (camX !== beforeX) velX = 0;
+    offX = offBase - Math.round(camX);
     camTop = Math.round(camTop * 2) / 2;
     updateSky();
     ctx.globalAlpha = 1;
@@ -466,6 +584,7 @@
     var S = G.S(), C = G.C(), n = S.floors.length, tx = offX + SE.TX, ct = Math.round(camTop);
     var y0 = -ct;                       // ground line on screen
     drawGround(y0);
+    for (var pl = 0; pl < SE.PLOT_ORDER.length; pl++) { var pdf = SE.PLOTS[SE.PLOT_ORDER[pl]]; SE.cityArt.drawPlot(ctx, pdf.id, offX + pdf.x, y0, tsec, SE.sky.night, dt); }
 
     // exterior walls
     var topScreen = (-(n + 1) * SE.RH) - ct;
@@ -505,6 +624,7 @@
 
     drawRoofAndCrane(tx, topScreen);
     drawCars(y0, dt); drawPeds(y0, dt);
+    if (y0 < LH + 40 && y0 > -20) drawArrows(y0);
 
     // bonus coin
     bonusT -= dt;
@@ -530,10 +650,12 @@
       if (pp.life <= 0) { popups.splice(p, 1); continue; }
       A(Math.min(1, pp.life * 2));
       var sy = Math.round(pp.y - ct), sw = art.textW(pp.txt);
-      R(Math.round(pp.x) - 3 - (sw >> 1), sy - 1, 5, 5, '#14183a'); R(Math.round(pp.x) - 2 - (sw >> 1), sy, 3, 3, '#ffd23f');
-      art.text(ctx, pp.txt, Math.round(pp.x) + 3 - (sw >> 1), sy, pp.col, '#14183a');
+      var ppx = Math.round(pp.x + offX);
+      R(ppx - 3 - (sw >> 1), sy - 1, 5, 5, '#14183a'); R(ppx - 2 - (sw >> 1), sy, 3, 3, '#ffd23f');
+      art.text(ctx, pp.txt, ppx + 3 - (sw >> 1), sy, pp.col, '#14183a');
       A(1);
     }
+    drawParts(dt, ct);
     // night tint overlay (subtle)
     if (SE.sky.night > 0.2) { A(0.1 * SE.sky.night); R(0, 0, LW, LH, '#05061a'); A(1); }
   };
@@ -548,7 +670,7 @@
     return out;
   };
   V.popup = function (txt, fi, si, col) {
-    popups.push({ x: offX + SE.TX + si * SE.RW + 28, y: -(fi + 2) * SE.RH + 16, vy: -12, txt: txt, life: 1.8, col: col || '#fff' });
+    popups.push({ x: SE.TX + si * SE.RW + 28, y: -(fi + 2) * SE.RH + 16, vy: -12, txt: txt, life: 1.8, col: col || '#fff' });
   };
   V.roomScreen = function (fi, si) { // css px center of room, for UI anchoring
     var rc = canvas.getBoundingClientRect();

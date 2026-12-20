@@ -76,7 +76,7 @@
   function renderTabs() {
     var el = $('sheetTabs'), h = '';
     if (sheetName === 'build') {
-      var icons = { all: 'grid', supply: 'bolt', home: 'house', office: 'case', food: 'burger', fun: 'plant' };
+      var icons = { all: 'grid', supply: 'bolt', home: 'house', office: 'case', food: 'burger', fun: 'plant', city: 'plant' };
       SE.CATS.forEach(function (c) { h += '<button data-tab="' + c.id + '" class="' + (tabs.build === c.id ? 'on' : '') + '">' + ic(icons[c.id], 3) + c.name + '</button>'; });
     } else if (sheetName === 'hq') {
       [['missions', 'MISSIONS', 'star'], ['staff', 'STAFF', 'people'], ['trophies', 'TROPHIES', 'gem']].forEach(function (t) {
@@ -121,7 +121,75 @@
     cafe: 'Feeds your people', fastfood: 'Quick bites, quick coins', restaurant: 'Fine dining feeds many', gym: 'Keeps residents fit',
     arcade: 'The tower\'s top earner', generator: 'Powers your rooms', solar: 'Big clean power', watertank: 'Water for everyone', waterplant: 'Big water supply'
   };
+  /* ----- City (land plots, park, shops) ----- */
+  var CITY_IC = { park: 'plant', shops: 'burger' };
+  function plotStatus(id) {
+    var C = SE.city, d = SE.PLOTS[id], k = C.kind(id), p = C.get(id);
+    if (!C.owned(id)) return S().level < d.unlock ? 'Unlocks at level ' + d.unlock : 'Land for sale: ' + fmt(d.land);
+    if (C.building(id)) return 'Under construction...';
+    if (!(p.lv > 0)) return 'Empty land - build a ' + k.name;
+    return k.name + ' \u00b7 Lv ' + p.lv + (id === 'R1' && p.closed ? ' \u00b7 CLOSED' : '');
+  }
+  function renderCity() {
+    var h = '<div class="sect">Expand your city sideways. Drag the world left and right, or tap the arrows at the edges.</div>';
+    SE.PLOT_ORDER.forEach(function (id) {
+      var d = SE.PLOTS[id], k = SE.city.kind(id), ok = S().level >= d.unlock || SE.city.owned(id);
+      h += '<div class="row-card"><div class="ico">' + ic(CITY_IC[d.kind], 3) + '</div><div class="txt"><b>' + d.name + ' \u00b7 ' + k.name + '</b><small>' + plotStatus(id) + '</small></div>' +
+        (ok ? '<button class="gbtn small" data-act="goPlot" data-id="' + id + '">GO</button>' : '<button class="gbtn off">LV ' + d.unlock + '</button>') + '</div>';
+    });
+    h += '<div class="sect">More districts, underground levels and a metro are coming in later updates.</div>';
+    return h;
+  }
+  function plotModal(id) {
+    var C = SE.city, d = SE.PLOTS[id], k = C.kind(id), p = C.get(id), st = S(), h = '<h2>' + d.name + '</h2>', rows = '';
+    if (!C.owned(id)) {
+      if (st.level < d.unlock) {
+        h += '<p>This land becomes available at <b>level ' + d.unlock + '</b>. You are level ' + st.level + '.</p><p style="font-size:12px">Planned use: ' + k.name + '</p><div class="btns"><button class="gbtn blue" data-act="closeModal">OK</button></div>';
+      } else {
+        h += '<p>Buy this empty lot to build a <b>' + k.name + '</b> next to your tower.</p><p style="font-size:12px">' + k.desc + '</p><div class="btns">' + costBtn(d.land, 'buyLand', 'data-id="' + id + '"', '', 'BUY LAND') + '<button class="gbtn blue small" data-act="closeModal">Not now</button></div>';
+      }
+    } else if (C.building(id)) {
+      h += '<p>Building the ' + k.name + '... <b data-end="' + p.end + '"></b></p><div class="btns"><button class="gbtn orange" data-act="skipPlot" data-id="' + id + '" data-gem="' + G.gemSkipCost(p.end) + '">Finish now ' + ic('gem', 2) + G.gemSkipCost(p.end) + '</button><button class="gbtn blue" data-act="closeModal">OK</button></div>';
+    } else if (!(p.lv > 0)) {
+      h += '<h3>' + k.name + '</h3><p style="font-size:12px">' + k.desc + '</p>';
+      rows += '<span>Build time</span><span>' + SE.fmtTime(G.buildMs(k.time) / 1000) + '</span>';
+      if (d.kind === 'park') rows += '<span>Level 1 effect</span><span>+' + Math.round(k.home * 100) + '% home rent</span><span>Upkeep</span><span>from ' + fmt(k.minUpkeep) + '/min</span>';
+      else rows += '<span>Income at Lv 1</span><span>+' + fmt(C.shopIncome(1)) + '/min</span>';
+      h += '<div class="kv">' + rows + '</div><div class="btns">' + costBtn(k.cost, 'buildPlot', 'data-id="' + id + '"', '', 'BUILD') + '<button class="gbtn blue small" data-act="closeModal">Not now</button></div>';
+    } else {
+      var CC = G.C();
+      h = '<h2>' + k.name + ' \u00b7 Lv ' + p.lv + '</h2>';
+      if (d.kind === 'park') {
+        var b = C.parkBonus(p.lv), nb = C.parkBonus(Math.min(k.max, p.lv + 1));
+        rows += '<span>Status</span><span style="color:' + (p.closed ? '#ff8f8f' : '#6dff8f') + '">' + (p.closed ? 'CLOSED - no coins for upkeep' : 'Open') + '</span>';
+        rows += '<span>Home rent</span><span>+' + Math.round(b.home * 100) + '%</span>';
+        rows += '<span>Happiness</span><span>+' + Math.round(b.sat * 100) + '%</span>';
+        rows += '<span>Upkeep</span><span>-' + fmt(CC.parkUpkeep) + '/min</span>';
+        rows += '<span>Visitors</span><span>' + C.visitors(p.lv) + '</span>';
+        h += '<p style="font-size:12px">A happy city pays more rent and spends more in shops, cafes and fun rooms.</p>';
+      } else {
+        rows += '<span>Income</span><span>+' + fmt(p.inc || 0) + '/min</span>';
+        rows += '<span>Next level</span><span>' + (p.lv < k.max ? '+' + fmt(C.shopIncome(p.lv + 1) - C.shopIncome(p.lv)) + '/min' : 'MAX') + '</span>';
+        h += '<p style="font-size:12px">Shoppers spend more when your residents and workers are happy.</p>';
+      }
+      h += '<div class="kv">' + rows + '</div><div class="btns">';
+      h += p.lv < k.max ? costBtn(C.upCost(id), 'upPlot', 'data-id="' + id + '"', '', 'UPGRADE') : '<button class="gbtn off">MAX LEVEL</button>';
+      h += '<button class="gbtn blue small" data-act="closeModal">Close</button></div>';
+    }
+    modal(h); liveRefresh();
+    plotOpen = id;
+  }
+  var plotOpen = null;
+  SE.on('tapPlot', function (e) {
+    ghostUntil = Date.now() + 300;
+    if (placing) return;
+    if (sheetName) closeSheet();
+    plotModal(e.id);
+  });
+  SE.on('city', function (e) { if (sheetName === 'build' && tabs.build === 'city') renderSheet(); });
+
   function renderBuild() {
+    if (tabs.build === 'city') return renderCity();
     var st = S(), h = '';
     if (pendingSlot) h += '<div class="sect" style="color:#6dff8f">Building on floor ' + (pendingSlot.fi + 1) + ', slot ' + (pendingSlot.si + 1) + ' - pick a room</div>';
     if (tabs.build === 'all' || tabs.build === 'home') {
@@ -320,8 +388,10 @@
     var base = C.total / (C.boost || 1);
     var rows = [['house', SE.MGR.home.label, C.byCat.home, 'residents: ' + C.pop], ['case', SE.MGR.office.label, C.byCat.office, C.jobsFilled + '/' + C.jobs + ' jobs'],
       ['burger', SE.MGR.food.label, C.byCat.food, ''], ['plant', SE.MGR.fun.label, C.byCat.fun, '']];
+    if (C.cityInc > 0) rows.push(['grid', 'Shop Row rent', C.cityInc, '']);
+    if (C.parkUpkeep > 0) rows.push(['plant', 'City Park upkeep', -C.parkUpkeep, 'paid per minute']);
     var h = '<div class="paper"><h2>INCOME STATEMENT</h2><div class="meta"><span>MY SKYSCRAPER \u00b7 Right now</span><span>' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</span></div>';
-    rows.forEach(function (r) { h += '<div class="line">' + ic(r[0], 2) + '<span>' + r[1] + '</span><small>' + r[3] + '</small><span class="dots"></span><span>+' + fmt(r[2]) + '</span></div>'; });
+    rows.forEach(function (r) { h += '<div class="line">' + ic(r[0], 2) + '<span>' + r[1] + '</span><small>' + r[3] + '</small><span class="dots"></span><span>' + (r[2] < 0 ? '-' + fmt(-r[2]) : '+' + fmt(r[2])) + '</span></div>'; });
     h += '<div class="total"><span>TOTAL / MIN</span><b>' + ic('coin', 3) + fmt(C.total) + '</b></div>';
     h += '<div class="away"><div><span>\u23f1 Tower works without you</span><span>up to ' + cap + 'h</span></div><div><small>' + Math.round(rate * 100) + '% of income while you\'re away</small><span>' + ic('coin', 2) + ' ' + fmt(base * cap * 60 * rate) + '</span></div></div>';
     h += '<div class="notes"><b>ACCOUNTANT\'S NOTES</b>';
@@ -403,6 +473,11 @@
       if (S().gems < 2) return fail('Not enough gems.');
       S().gems -= 2; G.addCoins(+el.dataset.amt); toast('Doubled!', 'good'); closeModal();
     },
+    buyLand: function (el) { if (fail(SE.city.buy(el.dataset.id))) return; toast('Land purchased!', 'good'); plotModal(el.dataset.id); },
+    buildPlot: function (el) { if (fail(SE.city.build(el.dataset.id))) return; toast('Construction started!', 'good'); plotModal(el.dataset.id); },
+    upPlot: function (el) { if (fail(SE.city.upgrade(el.dataset.id))) return; toast('Upgraded!', 'good'); plotModal(el.dataset.id); },
+    skipPlot: function (el) { if (fail(SE.city.skip(el.dataset.id))) return; closeModal(); },
+    goPlot: function (el) { closeSheet(); V.focusPlot(el.dataset.id); },
     toggleStats: function () { SE.analytics.setEnabled(!SE.analytics.enabled()); menuModal(); },
     toggleSound: function () { G.setSound(!S().sound); menuModal(); },
     saveNow: function () { G.save(); toast('Saved!', 'good'); },
@@ -455,6 +530,7 @@
   SE.on('tapLobby', function () { var C = G.C(); toast('Lobby \u00b7 ' + C.pop + ' residents \u00b7 ' + C.jobsFilled + ' workers today'); });
   SE.on('done', function (d) {
     var st = S();
+    if (d.city) { toast(SE.city.kind(d.city).name + ' is ready!', 'good'); if (plotOpen === d.city && !$('modalWrap').classList.contains('hidden')) plotModal(d.city); return; }
     if (d.floor) toast('Floor ' + (d.fi + 1) + ' complete! Build rooms on it.', 'good');
     else toast(SE.TYPES[d.t].name + ' is ready!', 'good');
     if (sheetName) renderSheet();
