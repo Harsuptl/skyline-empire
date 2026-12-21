@@ -53,7 +53,8 @@
     $('modal').innerHTML = html; $('modalWrap').classList.remove('hidden'); modalLock = !!lock;
     $('modal').scrollTop = 0;
   }
-  function closeModal() { $('modalWrap').classList.add('hidden'); $('modal').innerHTML = ''; }
+  var elevOpenReset = function () {};
+  function closeModal() { elevOpenReset(); $('modalWrap').classList.add('hidden'); $('modal').innerHTML = ''; }
   $('modalWrap').addEventListener('click', function (e) { if (e.target === $('modalWrap') && !modalLock) closeModal(); });
 
   function costBtn(cost, act, attrs, cls, label) {
@@ -196,6 +197,30 @@
     if (sheetName) closeSheet();
     ugModal(e.id);
   });
+
+  /* ----- Elevators (Phase 3) ----- */
+  function elevCard() {
+    var E = SE.elev, e = E.get(), X = SE.ELEV, C = G.C(), ce = C.elev || {}, nx = E.nextCar(), h = '';
+    h += '<div class="kv"><span>Elevators</span><span>' + e.cars + ' / ' + X.maxCars + (e.closed ? ' \u00b7 STOPPED' : '') + '</span>' +
+      '<span>Speed</span><span>Lv ' + e.spd + '/' + X.maxUp + ' \u00b7 ' + E.tripSec().toFixed(1) + 's trip</span>' +
+      '<span>Capacity</span><span>Lv ' + e.cap + '/' + X.maxUp + ' \u00b7 ' + E.capacity() + ' riders</span>';
+    if (e.cars > 0) {
+      var pc = Math.round((ce.eff || 0) * 100);
+      h += '<span>Service</span><span>' + pc + '% (' + Math.round(ce.capacity || 0) + ' of ' + Math.round(ce.demand || 0) + ' riders/min)</span>' +
+        '<span>Bonus</span><span>+' + fmt(ce.bonus || 0) + '/min (floor 4+)</span><span>Upkeep</span><span>-' + fmt(ce.upkeep || 0) + '/min</span>';
+    }
+    h += '</div><div class="btns">';
+    if (nx) h += S().level < nx.unlock ? '<button class="gbtn off" data-act="locked" data-lv="' + nx.unlock + '">' + ic('lock', 2) + 'Car ' + (e.cars + 1) + ' \u00b7 Lv ' + nx.unlock + '</button>' : costBtn(nx.cost, 'buyElev', '', '', e.cars ? 'ADD CAR' : 'INSTALL');
+    if (e.cars > 0) {
+      h += e.spd < X.maxUp ? costBtn(E.upCostOf('spd'), 'upElev', 'data-k="spd"', 'small', 'SPEED') : '<button class="gbtn small off">SPEED MAX</button>';
+      h += e.cap < X.maxUp ? costBtn(E.upCostOf('cap'), 'upElev', 'data-k="cap"', 'small', 'SIZE') : '<button class="gbtn small off">SIZE MAX</button>';
+    }
+    return h + '<button class="gbtn blue small" data-act="closeModal">Close</button></div>';
+  }
+  var elevOpen = false; elevOpenReset = function () { elevOpen = false; };
+  function elevModal() { elevOpen = true; modal('<h2>Elevators</h2><p style="font-size:12px">Each car serves its own zone of floors. Good service gives up to +12% income on floors 4 and above.</p>' + elevCard()); liveRefresh(); }
+  SE.on('tapElev', function () { ghostUntil = Date.now() + 300; if (placing) return; if (sheetName) closeSheet(); elevModal(); });
+  SE.on('elev', function () { if (elevOpen && !$('modalWrap').classList.contains('hidden')) elevModal(); if (sheetName === 'upgrades') renderSheet(); });
   SE.on('ug', function () { if (sheetName === 'build' && tabs.build === 'city') renderSheet(); });
   function plotModal(id) {
     var C = SE.city, d = SE.PLOTS[id], k = C.kind(id), p = C.get(id), st = S(), h = '<h2>' + d.name + '</h2>', rows = '';
@@ -339,6 +364,7 @@
       h += '<div class="row-card"><div class="ico">' + ic(u.icon, 3) + '</div><div class="txt"><b>' + u.name + ' \u00b7 Lv ' + l + '/' + u.max + '</b><small>' + u.desc(l) + '</small></div>' +
         (maxed ? '<button class="gbtn small off">MAX</button>' : costBtn(G.upgCost(u.id), 'buyUpg', 'data-id="' + u.id + '"', 'small')) + '</div>';
     });
+    if (SE.elev) { var ee = SE.elev, nx = ee.nextCar(), ec = ee.get(); h += '<div class="sect">ELEVATORS</div><div class="row-card"><div class="ico">' + ic('elev', 3) + '</div><div class="txt"><b>Elevators \u00b7 ' + ec.cars + '/' + SE.ELEV.maxCars + '</b><small>' + (ec.cars ? 'Speed Lv ' + ec.spd + ', size Lv ' + ec.cap + ' - tap the shaft in the tower' : 'Unlocks at level ' + SE.ELEV.cars[0].unlock + ': +12% income on floors 4+') + '</small></div><button class="gbtn small blue" data-act="openElev">OPEN</button></div>'; }
     h += '<div class="sect">TIP</div><div class="empty" style="padding-top:6px">Tap any room in the tower to upgrade it. Every level adds +60% income!</div>';
     return h;
   }
@@ -518,6 +544,9 @@
     skipRoom: function (el) { var r = S().floors[+el.dataset.fi].slots[+el.dataset.si]; if (fail(G.skip(r))) return; roomModal(+el.dataset.fi, +el.dataset.si); },
     skipFloor: function () { var s = S(); if (fail(G.skip(s.floors[s.floors.length - 1]))) return; closeModal(); },
     skipFloorAt: function (el) { if (fail(G.skip(S().floors[+el.dataset.fi]))) return; closeModal(); },
+    openElev: function () { closeSheet(); elevModal(); },
+    buyElev: function () { if (fail(SE.elev.buyCar())) return; },
+    upElev: function (el) { if (fail(SE.elev.upgrade(el.dataset.k))) return; },
     buyUpg: function (el) { if (fail(G.buyUpgrade(el.dataset.id))) return; renderSheet(); },
     hireMgr: function (el) { if (fail(G.hireManager(el.dataset.k))) return; toast('Manager hired!', 'good'); renderSheet(); },
     hireAcct: function () { if (fail(G.hireAccountant())) return; toast('Accountant hired!', 'good'); renderSheet(); if (!$('modalWrap').classList.contains('hidden')) incomeModal(); },

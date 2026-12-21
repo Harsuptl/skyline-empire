@@ -330,6 +330,7 @@
       else v *= (0.3 + 0.7 * c.sat);
       r.inc = v; c.total += v; c.byCat[T.mgr] += v;
     });
+    if (SE.elev) SE.elev.income(c);      // elevators: bonus on upper floors
     if (SE.city) SE.city.income(c, S);   // shop row income + park upkeep figure
     c.ugInc = {}; c.ugUpkeep = {}; c.ugTotal = 0; c.ugUpkeepTotal = 0;
     if (SE.ug) SE.ug.income(c, S);       // underground levels: parking, storage, mall, metro + upkeep
@@ -357,6 +358,7 @@
     if (S.boostEnd && S.boostEnd <= now && C.boost > 1) changed = true;
     if (SE.city && SE.city.tick(S, C, dt, now)) changed = true;
     if (SE.ug && SE.ug.tick(S, C, dt, now)) changed = true;
+    if (SE.elev && SE.elev.tick(S, C, dt)) changed = true;
     if (changed) { calcAll(); SE.emit('sfx', 'done'); }
     var inc = C.total / 60 * dt;
     S.coins += inc; S.stats.earned += inc; S.daily.earned += inc;
@@ -383,7 +385,7 @@
     var eff = Math.min(away, cap);
     var rate = 0.10 + 0.05 * (S.upg.offline || 0) + (SE.ug ? SE.ug.offlineBonus() : 0);
     var amount = (C.total / (C.boost || 1)) * (eff / 60) * rate;
-    var upkeep = (SE.city ? SE.city.offlineUpkeep(C, eff, rate) : 0) + (SE.ug ? SE.ug.offlineUpkeep(C, eff, rate) : 0);   // park upkeep while away (same % as income)
+    var upkeep = (SE.city ? SE.city.offlineUpkeep(C, eff, rate) : 0) + (SE.ug ? SE.ug.offlineUpkeep(C, eff, rate) : 0) + (SE.elev ? SE.elev.offlineUpkeep(C, eff, rate) : 0);   // park upkeep while away (same % as income)
     amount = Math.max(0, amount - upkeep);
     S.coins += amount; S.stats.earned += amount;
     S.lastSave = now;

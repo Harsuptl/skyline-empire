@@ -108,6 +108,10 @@
         wrap('upgrade', function (r, a) { if (r === '') A.track('underground_upgraded', { level_id: String(a[0]), level: SE.ug.get(a[0]).lv }); }, SE.ug);
       }
     }
+    if (SE.elev) {
+      wrap('buyCar', function (r) { if (r === '') A.track('elevator_installed', { cars: SE.elev.cars() }); }, SE.elev);
+      wrap('upgrade', function (r, a) { if (r === '') A.track('elevator_upgraded', { kind: String(a[0]) }); }, SE.elev);
+    }
     SE.on('reset', function () { A.track('game_reset', {}); lastLevel = 1; lastStage = 0; });
 
     // level and stage changes happen inside game logic, so watch for them

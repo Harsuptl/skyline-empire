@@ -452,6 +452,7 @@
     box: ['kkkkkkkkkk', 'kooooYoook', 'kooooYoook', 'kkkkkkkkkk', 'kmmmmYmmmk', 'kmmmmYmmmk', 'kkkkkkkkkk'],
     cart: ['k.........', 'kk........', '.kkkkkkkk.', '.kyyyyyyYk', '.kyyyyyyYk', '..kYYYYYk.', '...ss.ss..', '...ss.ss..'],
     train: ['.kkkkkkkk.', 'ksssssssSk', 'kbbsbbsbbk', 'kbbsbbsbbk', 'ksssssssSk', 'kyysssssyk', '.kkkkkkkk.', '.kk....kk.'],
+    elev: ['.kkkkkkk.', 'ksyyyyysk', 'kswwkwwsk', 'kswwkwwsk', 'kswwkwwsk', 'ksbbkbbsk', 'kkkkkkkkk'],
     gift: ['.kk..kk.', 'kryrkyrk', '.kkyykk.', 'kkkkyykk', 'krrryrrk', 'krrryrrk', 'krrryrrk', 'kkkkkkkk']
   };
   var iconCache = {};

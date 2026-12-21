@@ -77,6 +77,7 @@
   };
   V.focusPlot = function (id) { camTarget = 36 + navL - LH + Math.round(LH * 0.16); V.panTo(SE.PLOTS[id].x < 0 ? -CAMX : (SE.PLOTS[id].x > 180 ? CAMX : 0)); };
   V.focusTop = function (instant) { var t = minCam(); if (instant) camTop = t; else camTarget = t; };
+  V.elevCars = function () { return ecars; };
   V.focusFloor = function (fi) {
     var y = -(fi + 2) * SE.RH + SE.RH / 2;
     camTarget = clamp(y - (LH - navL - hudL) / 2 - hudL * 0.2 - 10 + (hudL - navL) / 2 * 0, minCam(), maxCam());
@@ -148,6 +149,7 @@
         if (wwx >= pd.x && wwx < pd.x + pd.w) { SE.emit('tapPlot', { id: pd.id }); return; }
       }
     }
+    if (SE.elev && SE.elev.cars() > 0 && wx >= -3 && wx < 10 && wy < 0 && wy > -(nF() + 1) * SE.RH) { SE.emit('tapElev'); return; }
     if (wx >= -3 && wx < SE.RW * 3 + 3) {
       if (wy >= 0) return;
       var n = Math.floor(-wy / SE.RH), fi = n - 1;
@@ -390,10 +392,10 @@
       var rs = r.reason === 'power' ? 'POWER' : r.reason === 'water' ? 'WATER' : 'P+W';
       art.text(ctx, rs, x + 28 - Math.floor(art.textW(rs) / 2), y + 26, '#ff8a8a', '#14183a');
     } else if (r.inc > 0) {
-      var txt = '+' + SE.fmt(r.inc), w = art.textW(txt) + 9;
-      R(x + 2, y + 5, w, 8, '#14183a'); R(x + 3, y + 6, w - 2, 6, '#232a5c');
-      R(x + 4, y + 7, 3, 3, '#ffd23f'); P2(x + 4, y + 7, '#fff6a8');
-      art.text(ctx, txt, x + 8, y + 7, '#9bffb0', '#0a0c1e');
+      var txt = '+' + SE.fmt(r.inc), w = art.textW(txt) + 9, ox = (si === 0 && SE.elev && SE.elev.cars() > 0) ? SHAFT : 0;
+      R(x + 2 + ox, y + 5, w, 8, '#14183a'); R(x + 3 + ox, y + 6, w - 2, 6, '#232a5c');
+      R(x + 4 + ox, y + 7, 3, 3, '#ffd23f'); P2(x + 4 + ox, y + 7, '#fff6a8');
+      art.text(ctx, txt, x + 8 + ox, y + 7, '#9bffb0', '#0a0c1e');
     }
     if (lv > 1) {
       var lt = 'L' + lv, lw = art.textW(lt) + 3;
@@ -641,6 +643,59 @@
     }
   }
 
+
+  /* ---------- elevator (Phase 3): glass shaft over the left edge of slot 0, cars shuttle inside their zones ---------- */
+  var SHAFT = 9, ecars = [];
+  function elevSim(nF, dt) {
+    var E = SE.elev, cars = E.cars(), spdL = E.get().spd, up = !E.get().closed;
+    while (ecars.length > cars) ecars.pop();
+    for (var k = 0; k < cars; k++) {
+      var z = E.zone(k, nF, cars), lo = k === 0 ? -1 : z.lo, hi = Math.max(lo, z.hi), c = ecars[k];
+      if (!c) c = ecars[k] = { f: lo, to: lo, wait: 0.4 + k * 0.7, open: 0, riders: 0 };
+      if (c.f < lo) c.f = lo; if (c.f > hi) c.f = hi; if (c.to < lo || c.to > hi) c.to = c.f;
+      if (!up) { c.open = Math.max(0, c.open - dt * 2); c.riders = 0; continue; }
+      var speed = 1.1 + spdL * 0.28, dwell = Math.max(0.5, 1.5 - spdL * 0.12);
+      if (c.f !== c.to) {
+        c.open = Math.max(0, c.open - dt * 4);
+        if (c.open <= 0) { var d = c.to - c.f, stp = speed * dt; if (Math.abs(d) <= stp) { c.f = c.to; c.wait = dwell; c.riders = 0; } else c.f += Math.sign(d) * stp; }
+      } else {
+        c.open = Math.min(1, c.open + dt * 3);
+        c.wait -= dt;
+        if (c.wait <= 0.6 && c.riders === 0 && c.open >= 1) c.riders = 1 + Math.floor(Math.random() * Math.min(3, E.capacity()));   // boarding
+        if (c.wait <= 0) { var t2 = lo + Math.floor(Math.random() * (hi - lo + 1)); if (t2 === c.f) t2 = c.f === hi ? lo : c.f + 1; c.to = Math.min(hi, Math.max(lo, t2)); c.wait = 0.1; }
+      }
+    }
+  }
+  function drawElevator(y0, tx, topScreen, nF) {
+    var E = SE.elev; if (!E || E.cars() < 1) return;
+    var cars = E.cars(), closed = E.get().closed, x = tx, bot = y0, h = bot - topScreen - SE.RH;
+    R(x, topScreen + SE.RH, SHAFT, h, '#0d1424');
+    R(x, topScreen + SE.RH, 1, h, '#5f7fa8'); R(x + SHAFT - 1, topScreen + SE.RH, 1, h, '#3b4f73');       // frame
+    A(0.14); R(x + 2, topScreen + SE.RH, 1, h, '#9fd8ff'); A(1);                                         // glass shine
+    // floor doors + indicator lights
+    for (var f = -1; f < nF; f++) {
+      var yb = y0 - (f + 1) * SE.RH; if (yb < -4 || yb - SE.RH > LH) continue;
+      R(x + 1, yb - 2, SHAFT - 2, 1, '#2b3a58');
+      var on = false; for (var q = 0; q < ecars.length; q++) if (ecars[q].f === f && ecars[q].open > 0.5) on = true;
+      R(x + 3, yb - 26, 3, 1, on ? '#58ff8a' : '#2b3a58');
+    }
+    for (var k = 0; k < ecars.length; k++) {
+      var c = ecars[k], yb2 = y0 - (c.f + 1) * SE.RH - 2, top = yb2 - 20;
+      R(x + 4, topScreen + SE.RH, 1, Math.max(0, top - (topScreen + SE.RH)), '#3b4f73');                  // cable
+      R(x + 1, top, 7, 20, closed ? '#5a5f70' : '#cfd8ea');                                               // car body
+      R(x + 1, top, 7, 1, '#fff'); R(x + 1, top + 19, 7, 1, '#7d8aa8');
+      var dw = Math.round((1 - c.open) * 3);                                                             // sliding doors
+      R(x + 2, top + 2, 5, 16, '#27324d');                                                                // inside
+      if (c.riders > 0 && c.open > 0.1) {
+        var cols = ['#ff7a59', '#4fb3ff', '#ffd23f', '#7be07b'];
+        for (var rr = 0; rr < Math.min(3, c.riders); rr++) { R(x + 2 + rr * 2, top + 11, 2, 3, cols[(rr + k) % 4]); R(x + 2 + rr * 2, top + 14, 2, 4, '#3a3f66'); }
+      }
+      R(x + 2, top + 2, dw, 16, '#9aa6c4'); R(x + 7 - dw, top + 2, dw, 16, '#9aa6c4');
+      if (dw >= 3) R(x + 4, top + 2, 1, 16, '#6c7898');
+      R(x + 3, top + 1, 3, 1, closed ? '#ff5d5d' : '#58ff8a');                                            // status lamp
+    }
+  }
+
   /* ---------- main render ---------- */
   V.render = function (dt) {
     if (!ctx) return;
@@ -706,6 +761,7 @@
     // dividers
     for (var dv = 1; dv < 3; dv++) R(tx + dv * SE.RW - 1, topScreen, 1, y0 - topScreen - SE.RH, 'rgba(10,12,30,0.55)');
 
+    if (SE.elev && SE.elev.cars() > 0) { elevSim(n, dt); drawElevator(y0, tx, topScreen, n); }
     drawRoofAndCrane(tx, topScreen);
     drawCars(y0, dt); drawPeds(y0, dt);
     if (y0 < LH + 40 && y0 > -20) drawArrows(y0);
