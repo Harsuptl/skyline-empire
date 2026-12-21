@@ -742,6 +742,7 @@
   /* ---------- Phase 3: weather (rain / fog), switched off automatically on slow phones ---------- */
   var wth = { kind: 'clear', t: 0, next: 70 + Math.random() * 90, k: 0, slow: 0, off: false, ok: 0 };
   V.weather = function () { return { kind: wth.kind, k: wth.k, off: wth.off }; };
+  V.weatherReset = function () { wth.off = false; wth.slow = 0; };
   V.setWeather = function (kind, dur) { wth.kind = kind; wth.t = 0; wth.next = dur || 60; };
   function weatherStep(dt) {
     if (dt > 0 && dt < 0.5) {                                  // performance guard: sustained slow frames turn weather off

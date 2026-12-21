@@ -254,6 +254,7 @@
     if (stat === 'floors') return S.floors.length;
     if (stat === 'pop') return C.pop;
     if (stat === 'level') return S.level;
+    if (stat === 'lift') { var le = S.elev; return le ? le.cars + le.spd + le.cap : 0; }
     return S.stats[stat] || 0;
   };
   G.achTier = function (a) { return S.ach[a.id] || 0; };
@@ -330,6 +331,7 @@
       else v *= (0.3 + 0.7 * c.sat);
       r.inc = v; c.total += v; c.byCat[T.mgr] += v;
     });
+    if (SE.elev) SE.elev.lobby(c, S);
     if (SE.elev) SE.elev.income(c);      // elevators: bonus on upper floors
     if (SE.city) SE.city.income(c, S);   // shop row income + park upkeep figure
     c.ugInc = {}; c.ugUpkeep = {}; c.ugTotal = 0; c.ugUpkeepTotal = 0;
