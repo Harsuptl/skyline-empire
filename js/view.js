@@ -400,6 +400,7 @@
     }
     var T = r.t, lv = r.lv;
     art.roomBack(ctx, T, x, y, tsec, lv);
+    if (r.working) art.roomDeco(ctx, r.t, x, y, tsec, lv, 'back');
     var s = slotState(r);
     for (var i = 0; i < s.people.length; i++) {
       var p = s.people[i], moving = p.state === 'walk';
@@ -409,6 +410,7 @@
       art.person(ctx, x + p.x, fy, p.look, tsec, p.dir, pose);
     }
     art.roomFront(ctx, T, x, y, tsec, lv);
+    if (r.working) art.roomDeco(ctx, r.t, x, y, tsec, lv, 'front');
     if (r.working) ambient(r, x, y, fi * 3 + si);
     // depth: soft shadows in the corners, warm glow at night
     A(0.2); R(x + 1, y + 4, 2, 36, '#000'); R(x + 53, y + 4, 2, 36, '#000'); R(x + 1, y + 4, 54, 2, '#000');
