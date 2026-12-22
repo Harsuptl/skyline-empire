@@ -213,7 +213,8 @@
   function initStreet() {
     street.cars = [
       { x: 20, v: 16, col: '#e8505b', dir: 1 }, { x: 150, v: 11, col: '#3b82f6', dir: -1 }, { x: 90, v: 20, col: '#ffcd3c', dir: 1 },
-      { x: -200, v: 14, col: '#4ed48a', dir: 1 }, { x: 330, v: 13, col: '#b07bff', dir: -1 }, { x: 440, v: 18, col: '#ff8a3d', dir: -1 }
+      { x: -200, v: 14, col: '#4ed48a', dir: 1 }, { x: 330, v: 13, col: '#b07bff', dir: -1 }, { x: 440, v: 18, col: '#ff8a3d', dir: -1 },
+      { x: -60, v: 9, col: '#f2c230', dir: 1, kind: 'bus' }, { x: 260, v: 8, col: '#3fb6a8', dir: -1, kind: 'bus' }
     ];
     street.peds = [];
     for (var i = 0; i < 7; i++) street.peds.push(newPed(-240 + Math.random() * 660));
@@ -303,7 +304,7 @@
         if (litA > 0.05) {
           var r = rng(b.seed + 3); ctx.globalAlpha = litA;
           for (var wy = top + 4; wy < by - 3 && wy < LH; wy += 5) for (var wx = x + 2; wx < x + b.w - 2; wx += 4) {
-            var v = r(); if (v < 0.42) { ctx.fillStyle = v < 0.12 ? '#9ad0ff' : '#ffd96a'; ctx.fillRect(wx, wy, 2, 2); }
+            var v = r(); if (v < 0.42 && !(v < 0.07 && Math.sin(tsec * 0.9 + v * 400) > 0.55)) { ctx.fillStyle = v < 0.12 ? '#9ad0ff' : '#ffd96a'; ctx.fillRect(wx, wy, 2, 2); }
           }
           ctx.globalAlpha = 1;
         }
@@ -338,6 +339,36 @@
   function A(a) { ctx.globalAlpha = a; }
   function fl(p) { return Math.floor(tsec * p) % 2 === 0; }
 
+
+  /* ---------- Phase 3: room ambience (cheap light + life layered on top of the room art) ---------- */
+  var AMB = ['#ff7a59', '#4fb3ff', '#ffd23f', '#7be07b', '#d68bff'];
+  function ambient(r, x, y, seed) {
+    var Tp = SE.TYPES[r.t], cat = Tp.cat, lv = r.lv, nt = SE.sky.night, ph = tsec + seed * 1.7;
+    // ceiling lights: more fixtures as the room is upgraded; a soft cone of light falls below them
+    var lights = lv >= 5 ? [14, 28, 42] : lv >= 3 ? [18, 38] : [28];
+    for (var li = 0; li < lights.length; li++) {
+      var lx = x + lights[li];
+      R(lx - 3, y + 4, 7, 1, '#fff6c8'); R(lx - 2, y + 5, 5, 1, '#ffe9a0');
+      A(0.05 + 0.08 * nt); R(lx - 3, y + 6, 7, 3, '#ffe9a0'); R(lx - 5, y + 9, 11, 3, '#ffe9a0'); A(1);
+    }
+    if (cat === 'home') {
+      if (lv >= 3) { var tv = Math.floor(ph * 3) % 3; A(0.5 + 0.25 * nt); R(x + 46, y + 25, 5, 3, ['#7fd0ff', '#b8f0ff', '#9aa8ff'][tv]); A(1); }
+    } else if (cat === 'office') {
+      var on = Math.floor(ph * 1.5) % 3;
+      for (var k = 0; k < 3; k++) R(x + 6 + k * 3, y + 37, 2, 1, k === on ? '#ffd23f' : '#3fe07a');
+    } else if (cat === 'food') {
+      for (var k2 = 0; k2 < 2; k2++) {
+        var f2 = ((ph * 0.7 + k2 * 0.5) % 1), sy = y + 27 - Math.floor(f2 * 9);
+        A(0.55 * (1 - f2)); R(x + 12 + k2 * 5 + Math.floor(Math.sin(ph * 2 + k2) * 1.5), sy, 2, 2, '#fff'); A(1);
+      }
+    } else if (cat === 'fun') {
+      for (var k3 = 0; k3 < 4; k3++) R(x + 5 + k3 * 14, y + 8, 2, 2, AMB[(Math.floor(ph * 2.2) + k3 * 2) % 5]);
+    } else if (r.t === 'generator') {
+      for (var k4 = 0; k4 < 2; k4++) { var f4 = ((ph * 0.5 + k4 * 0.5) % 1); A(0.5 * (1 - f4)); R(x + 47 + Math.floor(Math.sin(ph + k4) * 2), y + 20 - Math.floor(f4 * 12), 3, 3, '#aab0c0'); A(1); }
+    }
+    if (cat === 'supply') R(x + 50, y + 6, 2, 2, fl(1.2) ? '#58ff8a' : '#1d7a40');
+  }
+
   function drawRoom(r, fi, si, x, y) {
     var f = G.S().floors[fi], now = Date.now();
     if (f.end > 0) {
@@ -369,6 +400,7 @@
     }
     var T = r.t, lv = r.lv;
     art.roomBack(ctx, T, x, y, tsec, lv);
+    if (r.working) art.roomDeco(ctx, r.t, x, y, tsec, lv, 'back');
     var s = slotState(r);
     for (var i = 0; i < s.people.length; i++) {
       var p = s.people[i], moving = p.state === 'walk';
@@ -378,6 +410,8 @@
       art.person(ctx, x + p.x, fy, p.look, tsec, p.dir, pose);
     }
     art.roomFront(ctx, T, x, y, tsec, lv);
+    if (r.working) art.roomDeco(ctx, r.t, x, y, tsec, lv, 'front');
+    if (r.working) ambient(r, x, y, fi * 3 + si);
     // depth: soft shadows in the corners, warm glow at night
     A(0.2); R(x + 1, y + 4, 2, 36, '#000'); R(x + 53, y + 4, 2, 36, '#000'); R(x + 1, y + 4, 54, 2, '#000');
     A(0.1); R(x + 3, y + 4, 2, 36, '#000'); R(x + 51, y + 4, 2, 36, '#000'); R(x + 1, y + 6, 54, 2, '#000'); A(1);
@@ -499,8 +533,18 @@
     for (var i = 0; i < street.cars.length; i++) {
       var c = street.cars[i];
       c.x += c.v * c.dir * dt; if (c.dir > 0 && c.x > 560) c.x = -420; if (c.dir < 0 && c.x < -420) c.x = 560;
-      var sx = offX + c.x; if (sx < -26 || sx > LW + 20) continue;
+      var sx = offX + c.x; if (sx < -30 || sx > LW + 20) continue;
       var y = y0 + (c.dir > 0 ? 22 : 12);
+      if (c.kind === 'bus') {      // city bus: long body, row of windows, stop lights
+        A(0.35); R(sx + 1, y + 6, 27, 2, '#05060f'); A(1);
+        R(sx, y - 4, 28, 9, c.col); R(sx, y - 4, 28, 1, 'rgba(255,255,255,0.3)'); R(sx, y + 4, 28, 1, 'rgba(0,0,0,0.25)');
+        for (var bw = 0; bw < 5; bw++) R(sx + 2 + bw * 5, y - 3, 4, 3, '#bfe8ff');
+        R(sx + (c.dir > 0 ? 24 : 1), y - 3, 3, 5, '#8fd0ff');
+        R(sx + 3, y + 5, 4, 2, '#111'); R(sx + 20, y + 5, 4, 2, '#111');
+        var bh = c.dir > 0 ? sx + 28 : sx - 1; R(bh, y + 1, 1, 2, '#fff6a8'); R(c.dir > 0 ? sx - 1 : sx + 28, y + 1, 1, 2, '#d9363e');
+        if (SE.sky.night > 0.3) { A(0.16); R(c.dir > 0 ? bh : bh - 9, y, 10, 4, '#fff6a8'); A(1); R(sx + 2, y - 3, 24, 3, '#ffe9a0'); }
+        continue;
+      }
       A(0.35); R(sx + 1, y + 6, 14, 2, '#05060f'); A(1);                              // ground shadow
       R(sx, y, 15, 5, c.col); R(sx + 3, y - 3, 9, 3, c.col); R(sx + 4, y - 2, 7, 2, '#bfe8ff'); R(sx + 7, y - 3, 1, 3, c.col);
       R(sx, y, 15, 1, 'rgba(255,255,255,0.28)'); R(sx, y + 4, 15, 1, 'rgba(0,0,0,0.25)'); R(sx + 4, y - 2, 3, 1, '#fff');
@@ -696,6 +740,48 @@
     }
   }
 
+
+  /* ---------- Phase 3: weather (rain / fog), switched off automatically on slow phones ---------- */
+  var wth = { kind: 'clear', t: 0, next: 70 + Math.random() * 90, k: 0, slow: 0, off: false, ok: 0 };
+  V.weather = function () { return { kind: wth.kind, k: wth.k, off: wth.off }; };
+  V.weatherReset = function () { wth.off = false; wth.slow = 0; };
+  V.setWeather = function (kind, dur) { wth.kind = kind; wth.t = 0; wth.next = dur || 60; };
+  function weatherStep(dt) {
+    if (dt > 0 && dt < 0.5) {                                  // performance guard: sustained slow frames turn weather off
+      if (dt > 0.036) wth.slow += dt; else wth.slow = Math.max(0, wth.slow - dt * 0.5);
+      if (wth.slow > 4) wth.off = true;
+    }
+    wth.t += dt;
+    if (wth.t >= wth.next) {
+      wth.t = 0;
+      if (wth.kind !== 'clear') { wth.kind = 'clear'; wth.next = 80 + Math.random() * 120; }
+      else { wth.kind = Math.random() < 0.65 ? 'rain' : 'fog'; wth.next = 35 + Math.random() * 40; }
+    }
+    var want = (wth.kind !== 'clear' && !wth.off) ? 1 : 0;
+    wth.k += (want - wth.k) * Math.min(1, dt * 0.8);           // fade in / out
+  }
+  function drawWeather(y0) {
+    if (wth.k < 0.03 || wth.off || y0 < -30) return;
+    var k = wth.k;
+    if (wth.kind === 'rain') {
+      A(0.10 * k); R(0, 0, LW, LH, '#0a1230'); A(1);
+      A(0.55 * k); ctx.fillStyle = '#9fc8ff';
+      var n = Math.min(70, Math.floor(LW / 3));
+      for (var i = 0; i < n; i++) {
+        var x = (i * 37 + tsec * 14) % LW, y = (i * 53 + tsec * 120) % (LH + 8) - 4;
+        ctx.fillRect(Math.floor(x), Math.floor(y), 1, 4);
+      }
+      A(1);
+      A(0.5 * k); R(0, y0 + 4, LW, 1, '#7fa8e0'); A(1);                    // wet street shine
+    } else {
+      for (var b = 0; b < 4; b++) {
+        var fy = y0 - 10 - b * 46 + Math.sin(tsec * 0.3 + b) * 3;
+        A(0.16 * k); R(0, fy, LW, 14, '#cfd8ee'); A(0.10 * k); R(0, fy + 14, LW, 10, '#cfd8ee');
+      }
+      A(1);
+    }
+  }
+
   /* ---------- main render ---------- */
   V.render = function (dt) {
     if (!ctx) return;
@@ -764,6 +850,7 @@
     if (SE.elev && SE.elev.cars() > 0) { elevSim(n, dt); drawElevator(y0, tx, topScreen, n); }
     drawRoofAndCrane(tx, topScreen);
     drawCars(y0, dt); drawPeds(y0, dt);
+    weatherStep(dt); drawWeather(y0);
     if (y0 < LH + 40 && y0 > -20) drawArrows(y0);
     drawNav();
 

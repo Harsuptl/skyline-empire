@@ -50,6 +50,11 @@
   };
 
   // ---- hooks used by game.js ----
+  // Grand Lobby city upgrade: +4% per level on rooms of floors 1-3 (new upgrade, level 0 = no effect)
+  E.lobby = function (c, s) {
+    var l = (s.upg && s.upg.lobby) || 0; if (!l) return;
+    c.list.forEach(function (r) { if (r.working && r.fi < 3 && r.inc) { var d = r.inc * 0.04 * l; r.inc += d; c.total += d; var T = SE.TYPES[r.t]; if (c.byCat[T.mgr] != null) c.byCat[T.mgr] += d; } });
+  };
   E.income = function (c) {
     var e = st(), X = SE.ELEV;
     c.elev = { cars: e.cars, demand: 0, capacity: 0, eff: 0, bonus: 0, upkeep: 0, closed: !!e.closed, happy: 0 };

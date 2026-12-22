@@ -15,3 +15,8 @@ then open http://localhost:8123
 - Sideways city: East Lot (City Park, unlocks Lv 3) and West Lot (Shop Row, unlocks Lv 5).
 - Underground, dug from the top down under the tower: B1 Parking (Lv 6), B2 Storage (Lv 8), B3 Mall (Lv 10), B4 Utilities (Lv 12), B5 Metro (Lv 14). Each level: dig, fit out, upgrade to Lv 5, pay upkeep.
 - Code: `js/city.js`, `js/underground.js` (economy), `js/cityart.js`, `js/ugart.js` (art). Saves stay compatible: new data lives in `city` and `ug` keys that old saves simply lack.
+
+## Phase 3 (work in progress on branch `phase3-wip`)
+- Elevators: glass shaft, up to 3 zoned cars, speed/size upgrades, income bonus on floors 4+, upkeep (`js/elevator.js`).
+- Room ambience (ceiling lights, animated details), premium glass-style UI polish, buses, twinkling skyline windows, optional rain/fog (auto-off on slow devices).
+- Grand Lobby upgrade and Lift Master trophy.

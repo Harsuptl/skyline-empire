@@ -96,7 +96,9 @@ window.SE = window.SE || {};
     { id: 'saver',   name: 'Water Saver',    icon: 'drop', max: 8, cost: function (l) { return 2500 * Math.pow(2.2, l); },
       desc: function (l) { return '-6% water use per level (now -' + (l * 6) + '%)'; } },
     { id: 'offline', name: 'Night Watch',    icon: 'moon', max: 10, cost: function (l) { return 5000 * Math.pow(2.5, l); },
-      desc: function (l) { return 'Offline earnings ' + (10 + l * 5) + '% (base 10%)'; } }
+      desc: function (l) { return 'Offline earnings ' + (10 + l * 5) + '% (base 10%)'; } },
+    { id: 'lobby',   name: 'Grand Lobby',    icon: 'star', max: 10, cost: function (l) { return 6000 * Math.pow(2.3, l); },
+      desc: function (l) { return '+4% income from floors 1-3 per level (now +' + (l * 4) + '%)'; } }
   ];
 
   SE.ACHIEVEMENTS = [
@@ -105,6 +107,7 @@ window.SE = window.SE || {};
     { id: 'pop',    name: 'Busy Tower',    stat: 'pop',     unit: 'residents', goals: [20, 100, 400, 1500],      gems: [3, 5, 10, 20] },
     { id: 'earn',   name: 'Money Maker',   stat: 'earned',  unit: 'coins earned', goals: [1e4, 1e6, 1e9, 1e12],  gems: [3, 5, 10, 20] },
     { id: 'level',  name: 'Rising Star',   stat: 'level',   unit: 'player level', goals: [5, 10, 20, 35],        gems: [3, 5, 10, 20] },
+    { id: 'lift',   name: 'Lift Master',   stat: 'lift',    unit: 'elevator steps', goals: [1, 5, 12, 25],      gems: [3, 5, 10, 20] },
     { id: 'upg',    name: 'Tinkerer',      stat: 'upgrades', unit: 'room upgrades', goals: [10, 50, 150, 400],   gems: [3, 5, 10, 20] }
   ];
 
