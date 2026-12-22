@@ -44,10 +44,14 @@
     R(48, 29, 4, 2, '#bfe8ff'); R(49, 28, 2, 1, '#bfe8ff');                                                               // sink
     var s = (T * 0.8) % 1; A(0.6 * (1 - s)); R(44, 26 - Math.floor(s * 6), 1, 2, '#fff'); A(1);                          // pot steam
     R(51, 25, 3, 6, '#ffd966'); P(52, 25, '#fff6c8');                                                                   // hanging lamp / light fixture
-    if (lv >= 2) { // cat asleep on the rug, tail wagging
-      var tw = Math.floor(T * 1.6) % 2; R(43, 38, 6, 2, '#e6e9f2'); R(42, 37, 3, 2, '#e6e9f2'); P(42, 36, '#e6e9f2'); P(44, 36, '#e6e9f2'); P(43, 37, '#222'); R(45, 38, 2, 1, '#8a8fa6'); R(49 + tw, 38, 2, 1, '#b8bdd0');
-      if (fl(0.4, 0)) { A(0.7); R(41, 33 - Math.floor((T * 2) % 3), 1, 1, '#fff'); A(1); }
-    }
+    // ginger cat curled up on the bed (bright on the blue blanket; tail twitches)
+    var tw = Math.floor(T * 1.5) % 2, br = Math.floor(T * 0.9) % 2;
+    R(19, 29 - br, 9, 3 + br, '#ff9a3c'); R(18, 30, 2, 2, '#ff9a3c'); R(19, 27, 4, 3, '#ff9a3c');                       // body, haunch, head
+    P(19, 26, '#ff9a3c'); P(22, 26, '#ff9a3c'); P(19, 27, '#ffc58a'); P(22, 27, '#ffc58a');                              // ears
+    P(20, 28, '#222'); P(22, 28, '#222'); P(21, 29, '#ff6a8a');                                                           // eyes + nose
+    R(21, 30, 4, 2, '#fff2e0'); R(23, 28 - br, 1, 1, '#c8641e'); R(25, 28 - br, 1, 1, '#c8641e'); R(27, 29, 2, 1, '#c8641e');   // chest + stripes
+    R(28, 31 - tw, 2, 1, '#c8641e'); P(30, 30 - tw, '#c8641e');                                                           // tail
+    if (lv >= 2 && fl(0.5, 0)) { A(0.8); P(23, 24 - (Math.floor(T * 2) % 2), '#fff'); P(24, 22 - (Math.floor(T * 2) % 2), '#fff'); A(1); }   // z z z
   };
   /* ---------- family flat: string lights, bookshelf, toys, dog, bouncing ball ---------- */
   B.family = function (lv) {
@@ -101,9 +105,19 @@
   B.fastfood = function (lv) {
     for (var i = 0; i < 14; i++) { R(i * 4, 41, 2, 1, 'rgba(255,255,255,0.18)'); R(i * 4 + 2, 42, 2, 1, 'rgba(255,255,255,0.18)'); }
     R(38, 31, 4, 9, '#d93a3a'); R(37, 30, 6, 2, '#a82828'); R(39, 33, 2, 1, '#fff');                                           // bin
-    // mascot standee
-    sh(49, 40, 7); R(50, 26, 5, 14, '#e8a030'); R(50, 26, 5, 3, '#f4b84a'); P(51, 28, '#222'); P(53, 28, '#222'); R(51, 31, 3, 1, '#a8481e'); R(50, 35, 5, 1, '#4ed48a'); R(50, 36, 5, 2, '#a8481e');
-    R(49, 30 + (Math.floor(T * 2) % 2), 1, 3, '#f4b84a');
+    // mascot standee "Bunny Bun": larger burger character, waves its arm
+    sh(46, 40, 10);
+    var wv = Math.floor(T * 3) % 2;
+    R(49, 20, 4, 1, '#f4b84a'); R(48, 21, 6, 1, '#f4b84a'); R(47, 22, 8, 3, '#f4b84a'); R(47, 22, 8, 1, '#ffd27a');            // top bun dome
+    P(49, 22, '#fff2c0'); P(52, 23, '#fff2c0'); P(50, 21, '#fff2c0');                                                           // sesame
+    R(47, 25, 8, 4, '#f6d070'); P(49, 26, '#222'); P(52, 26, '#222'); P(49, 25, '#fff'); P(52, 25, '#fff');                      // face + eyes
+    R(50, 28, 2, 1, '#a8481e'); P(49, 27, '#ff8a8a'); P(53, 27, '#ff8a8a');                                                      // smile + cheeks
+    R(46, 29, 10, 1, '#4ed48a'); R(47, 30, 1, 1, '#4ed48a'); R(50, 30, 2, 1, '#4ed48a'); R(53, 30, 1, 1, '#4ed48a');            // lettuce frill
+    R(47, 31, 8, 3, '#8a3a1a'); R(47, 31, 8, 1, '#a8481e'); R(47, 34, 8, 1, '#ffd23f'); P(48, 35, '#ffd23f'); P(53, 35, '#ffd23f');   // patty + cheese
+    R(47, 35, 8, 3, '#f4b84a'); R(47, 37, 8, 1, '#c98a2a');                                                                     // bottom bun
+    R(48, 38, 2, 2, '#444'); R(52, 38, 2, 2, '#444'); R(47, 39, 3, 1, '#d93a3a'); R(52, 39, 3, 1, '#d93a3a');                    // legs + shoes
+    R(45, 30 + wv * -2, 2, 4, '#f4b84a'); R(44, 29 + wv * -2, 2, 2, '#fff');                                                    // waving arm + glove
+    R(55, 31, 1, 4, '#f4b84a');
     person(24, 36, L.cook, 1, 'stand');                                                                                           // cook behind the counter
   };
   F.fastfood = function (lv) {
